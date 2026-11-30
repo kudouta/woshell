@@ -24,7 +24,7 @@ void fmt_putc(int c);
 int printf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
 /**
- * @brief 引数を va_list で受け取る版の printf
+ * @brief 引数を va_list で受け取る printf
  * @param fmt 書式
  * @param ap  引数
  * @return 出した文字数
@@ -40,7 +40,7 @@ int vprintf(const char *fmt, va_list ap);
 int sprintf(char *buf, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 
 /**
- * @brief 引数を va_list で受け取る版の sprintf
+ * @brief 引数を va_list で受け取る sprintf
  * @param[out] buf 書き込み先
  * @param fmt 書式
  * @param ap  引数

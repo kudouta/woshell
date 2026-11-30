@@ -67,7 +67,7 @@ int cmd_help(void)
 int cmd_version(void)
 {
     /* 例: woshell 0.1.0 (v0.1.0-2-g1a2b3c4-dirty) for SE/30 - built Nov 21 2026
-       かっこの中は git describe の結果。タグの版そのものなら出さない */
+       かっこの中は git describe の結果。タグのバージョンそのものなら出さない */
     printf("woshell " WOSHELL_VERSION);
     if (WOSHELL_GIT[0])
         printf(" (" WOSHELL_GIT ")");

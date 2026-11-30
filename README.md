@@ -73,7 +73,7 @@ wsl make -C vtermlib    # 端末デモ vtermlib/build/vterm1440.img を生成
 | `build/stage2.bin` | フロッピーに入れるプログラム（`stage2.elf` から、読み込む中身だけを objcopy で取り出したもの） |
 | `build/stage2.lst` | 逆アセンブルとソースを並べたもの |
 | `build/syms.txt` | シンボルの一覧（`nm` の結果） |
-| `build/version.h` | 版と `git describe` の結果（「版」を参照） |
+| `build/version.h` | バージョンと `git describe` の結果（「バージョン」を参照） |
 | `hal/build/libse30.a`、`crt0.o`、`boot.bin` | SE/30 に依存するレイヤー、スタートアップ（エントリーポイント）、ブートブロック |
 | `vtermlib/build/libvterm.a` | 端末ライブラリー（フォントも入る） |
 | `libc/build/libc.a` | 自前の小さな C ライブラリー |
@@ -135,9 +135,9 @@ mame macse30 -printer null_modem -bitb1 socket.127.0.0.1:2333 -modem null_modem 
 
 テーブルは `tools/common/mksymtab.py` が作ります。`cmd_` で始まる関数は、`cmd_` を外した名前でもテーブルに入ります。
 
-## 版
+## バージョン
 
-版の番号は `MAJOR.MINOR.PATCH` の形で、一番上の `VERSION` ファイルにだけ書きます。まだ実験的なので 0.x です。機能を足したら MINOR を、直しだけなら PATCH を上げます。版を出すときは、`VERSION` を書き換えてコミットし、`v0.1.0` のようなタグを付けます。
+バージョン番号は `MAJOR.MINOR.PATCH` の形で、一番上の `VERSION` ファイルにだけ書きます。まだ実験的なので 0.x です。機能を足したら MINOR を、直しだけなら PATCH を上げます。新しいバージョンを出すときは、`VERSION` を書き換えてコミットし、`v0.1.0` のようなタグを付けます。
 
 ビルドすると、Makefile が `VERSION` と `git describe --tags --always --dirty` の結果を `build/version.h` に書きます。起動したときと `version` コマンドで、次のように表示されます。
 

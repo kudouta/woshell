@@ -18,7 +18,7 @@
 int cmd_help(void);
 
 /**
- * @brief 版 (名前とビルドの日時) を出す
+ * @brief バージョン (名前とビルドの日時) を出す
  * @return 0
  */
 int cmd_version(void);
