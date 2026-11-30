@@ -1,4 +1,4 @@
-/* stage2.ld - ステージ2を LOAD_ADDR (Makefile で --defsym) に配置する */
+/* stage2.ld - ステージ 2 を LOAD_ADDR (Makefile で --defsym) に配置する */
 OUTPUT_FORMAT("elf32-m68k")
 ENTRY(_start)
 
@@ -20,7 +20,7 @@ SECTIONS
     . = ALIGN(4);
     __bss_end = .;
 
-    /* スタック (16KB)。ROM が用意したスタックは場所がわからず、ステージ2が大きくなると
+    /* スタック (16KB)。ROM が用意したスタックは場所がわからず、ステージ 2 が大きくなると
        重なるおそれがあるので、自分の領域の中に用意する (crt0.S で切り替える) */
     . = ALIGN(16);
     __stack_bottom = .;

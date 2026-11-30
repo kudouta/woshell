@@ -59,7 +59,7 @@ if os.getenv("ASC_OUT") then
       if mask & m ~= 0 then asc_out:write(string.char((data >> (lane * 8)) & 0xFF)) end
     end
   end
-  -- 起動中にメモリの割り当てが変わるとタップが外れるので、フレームごとに付け直す
+  -- 起動中にメモリの割り当てが変わると、MAME のメモリタップ (読み書きを見張るしかけ) が外れるので、フレームごとに付け直す
   function asc_retap()
     for _, t in ipairs(asc_taps) do t:remove() end
     asc_taps = {}
@@ -85,8 +85,8 @@ emu.register_frame_done(function()
     if t.frame == frames then manager.machine.natkeyboard:post(t.text) end
   end
   -- NMI_FRAMES / NMI_ENTRY: MAME の SE/30 には割り込みボタンがないので、決めたフレームで
-  -- レベル7 の例外を作って入れる (スタックに形式 0 のフレーム: SR, PC, ベクタの位置 $7C を積み、
-  -- SR を割り込み禁止の 7 にして NMI_ENTRY (16 進) へ飛ぶ)。NMI_BURST 回積むと、間隔ほぼ 0 で続けて入る
+  -- レベル 7 の例外を作って入れる (スタックに形式 0 の例外フレーム: SR, PC, ベクタの位置 $7C を積み、
+  -- SR の割り込みマスクを 7 にして NMI_ENTRY (16 進) へ飛ぶ)。NMI_BURST 回積むと、間隔ほぼ 0 で続けて入る
   if nmi_frames[frames] and nmi_entry then
     local st = manager.machine.devices[":maincpu"].state
     for i = 1, nmi_burst do

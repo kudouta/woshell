@@ -1,4 +1,4 @@
-"""テキストで描いたビットマップのフォントを C のヘッダにする (標準ライブラリだけで動く)。
+"""テキストで描いたビットマップのフォントを C のヘッダーにする (標準ライブラリーだけで動く)。
 
   python3 tools/common/vtfont.py assets/font/vt6x12.txt build/font.h
 
@@ -32,40 +32,40 @@ def load(path):
             if words[0] == "size" and len(words) == 3:
                 w, h = int(words[1]), int(words[2])
                 if not (1 <= w <= 8 and 1 <= h <= 32):
-                    raise SystemExit(f"{where}: size は幅 1-8、高さ 1-32")
+                    raise SystemExit(f"{where}: size は幅 1-8、高さ 1-32 にしてください")
                 continue
             if words[0] == "underline" and len(words) == 2:
                 ul = int(words[1])
                 continue
             if len(line) == 3 and line[0] + line[2] in ("[]", "{}"):
                 if w is None:
-                    raise SystemExit(f"{where}: 文字の前に size を書くこと")
+                    raise SystemExit(f"{where}: 文字の前に size を書いてください")
                 c = ord(line[1])
                 if line[0] == "[":
                     if not 0x20 <= c <= 0x7E:
-                        raise SystemExit(f"{where}: [ ] の文字は 0x20-0x7E")
+                        raise SystemExit(f"{where}: [ ] の文字は 0x20-0x7E にしてください")
                     cur = c
                 else:
                     if not 0x5F <= c <= 0x7E:
-                        raise SystemExit(f"{where}: {{ }} の文字は 0x5F-0x7E")
+                        raise SystemExit(f"{where}: {{ }} の文字は 0x5F-0x7E にしてください")
                     cur = DEC_BASE + c - 0x5F
                 if cur in glyphs:
-                    raise SystemExit(f"{where}: {line} が 2 回ある")
+                    raise SystemExit(f"{where}: {line} が 2 回あります")
                 rows = []
                 continue
-            raise SystemExit(f"{where}: 読めない行: {line!r}")
+            raise SystemExit(f"{where}: 読めない行です: {line!r}")
         if len(line) != w or set(line) - set("#."):
-            raise SystemExit(f"{where}: 形の行は '#' と '.' を {w} 個: {line!r}")
+            raise SystemExit(f"{where}: 形の行は '#' と '.' を合わせて {w} 個にしてください: {line!r}")
         rows.append(sum(1 << (7 - i) for i, ch in enumerate(line) if ch == "#"))
         if len(rows) == h:
             glyphs[cur] = rows
             cur = None
     if cur is not None:
-        raise SystemExit(f"{path}: 最後の文字の行が足りない")
+        raise SystemExit(f"{path}: 最後の文字の行が足りません")
     if w is None:
-        raise SystemExit(f"{path}: size がない")
+        raise SystemExit(f"{path}: size がありません")
     if ul is None or not 0 <= ul < h:
-        raise SystemExit(f"{path}: underline (0-{h - 1}) がない")
+        raise SystemExit(f"{path}: underline (0-{h - 1}) がありません")
     return w, h, ul, glyphs
 
 

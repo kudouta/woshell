@@ -77,7 +77,7 @@ int cmd_vars(void);
 uint32_t cmd_ticks(void);
 
 /**
- * @brief 割り込みのレベルごとの回数、処理する相手がなかった回数と要因、割り込みボタンの記録を出す
+ * @brief 割り込みのレベルごとの回数、処理する関数がなかった回数と要因、割り込みボタンの記録を出す
  * @return 0
  */
 int cmd_irqs(void);
@@ -90,7 +90,7 @@ int cmd_irqs(void);
 int cmd_delay(int n);
 
 /**
- * @brief 機械を ROM から起動し直す (戻らない)
+ * @brief 本体を ROM から起動し直す (戻らない)
  * @return 戻らない
  */
 int cmd_reboot(void);

@@ -55,7 +55,7 @@ void video_move_rows(int dst_y, int src_y, int rows)
     const uint32_t row_bytes = ScreenRow;
     volatile uint8_t *d = (volatile uint8_t *)(ScrnBase + (uint32_t)dst_y * row_bytes);
     const volatile uint8_t *s = (const volatile uint8_t *)(ScrnBase + (uint32_t)src_y * row_bytes);
-    if (dst_y > src_y) {                /* 下へずらすときは下から写す (重なりを壊さない) */
+    if (dst_y > src_y) {                /* 画面を下へずらすときは、下の行から順に写す (写す元と先が重なっても壊さない) */
         d += (uint32_t)(rows - 1) * row_bytes;
         s += (uint32_t)(rows - 1) * row_bytes;
         for (int r = 0; r < rows; r++, d -= row_bytes, s -= row_bytes)

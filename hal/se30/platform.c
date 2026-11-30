@@ -2,7 +2,7 @@
  * @file platform.c
  * @brief SE/30 の初期化、起動し直し、RAM の大きさ (platform.h)
  *
- * 割り込みは irq.c、VIA と時計は via.c、ROM の起動のアイコンは romicon.c にある。
+ * 割り込みは irq.c、VIA とタイマーは via.c、ROM の起動のアイコンは romicon.c にある。
  */
 #include "platform.h"
 #include "mac.h"
@@ -18,7 +18,7 @@ void platform_init(void)
     irq_enable();                       /* 垂直同期の割り込みを許可し、割り込みを受け付け始める */
 }
 
-/* ROM の先頭 ($40800000) の 4 バイト目に、リセットしたときに始めるアドレスがある。
+/* ROM の先頭 ($40800000) から 4 バイト目からの 4 バイトに、リセットしたときに実行を始めるアドレスが入っている。
    reset 命令で周りの回路を初期化してから、そこへ飛ぶ */
 void platform_reboot(void)
 {

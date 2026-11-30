@@ -11,7 +11,7 @@
  *   S_STR      OSC (ESC ]) / DCS (ESC P) などの文字列。BEL か ESC \ まで読み捨てる
  * どの状態でも、制御文字は (文字列の中を除いて) その場で実行する。CAN と SUB は途中のシーケンスを捨てる。
  *
- * 画面の表 (struct vtcore_screen) は行を map で引くので、スクロールは map を回すだけで済む。
+ * 文字の表 (struct vtcore_screen) は行を map で引くので、スクロールは map を回すだけで済む。
  * 表を変えたら vtcore_mark で行に印を付け、スクロールは vtdraw_scroll で表を動かす前に知らせる。
  */
 #include "vtcore.h"
@@ -540,10 +540,10 @@ static void set_dec_mode(int mode, int on)
     case 7: m_awm = on; if (!on) wrap_pending = 0; break;
     case 12: vtcore_state.cursor_blink = on; break;
     case 25: vtcore_state.cursor_visible = on; break;
-    case 47:                            /* 代わりの画面 (消さない) */
+    case 47:                            /* ?47: 代わりの画面 (切り替えるときに消さない) */
         use_screen(on);
         break;
-    case 1047:                          /* 代わりの画面。戻るときに代わりの画面を消す */
+    case 1047:                          /* ?1047: 代わりの画面。戻るときに代わりの画面を消す */
         if (!on && alt)
             clear_screen(&screens[1]);
         use_screen(on);

@@ -90,13 +90,13 @@ def verify(h, image):
     """ディスクを先頭から読み、イメージと同じか確認する"""
     n = wintypes.DWORD()
     if not k32.SetFilePointerEx(h, 0, None, 0):
-        fail("ディスクの先頭へ戻れない")
+        fail("ディスクの先頭へ戻れません")
     for off in range(0, IMAGE_SIZE, TRACK):
         buf = ctypes.create_string_buffer(TRACK)
         if not k32.ReadFile(h, buf, TRACK, ctypes.byref(n), None) or n.value != TRACK:
-            fail(f"読み込みに失敗 (先頭から {off} バイト目)")
+            fail(f"読み込みに失敗しました (先頭から {off} バイト目)")
         if buf.raw != image[off:off + TRACK]:
-            fail(f"ディスクの内容がイメージと違う (先頭から {off} バイト目のトラック)", with_error=False)
+            fail(f"ディスクの内容がイメージと違います (先頭から {off} バイト目のトラック)", with_error=False)
         print(f"\r照合 {(off + TRACK) * 100 // IMAGE_SIZE:3d}%", end="", flush=True)
     print()
 
@@ -104,24 +104,24 @@ def verify(h, image):
 def run(path, letter, verify_only, ask):
     image = open(path, "rb").read()
     if len(image) != IMAGE_SIZE:
-        fail(f"{path}: {len(image)} バイト (1.44MB のイメージは {IMAGE_SIZE} バイト)", False)
+        fail(f"{path}: {len(image)} バイトです (1.44MB のイメージは {IMAGE_SIZE} バイトです)", False)
     if letter not in ("A", "B"):
-        fail("使えるのは A: か B: のフロッピードライブだけ", False)
+        fail("使えるのは A: か B: のフロッピードライブだけです", False)
     if k32.GetDriveTypeW(letter + ":\\") != DRIVE_REMOVABLE:
-        fail(f"{letter}: は取り外しのできるドライブではない (フロッピードライブがつながっていない?)", False)
+        fail(f"{letter}: は取り外しのできるドライブではありません (フロッピードライブがつながっていますか?)", False)
 
     access = GENERIC_READ if verify_only else GENERIC_READ | GENERIC_WRITE
     h = k32.CreateFileW("\\\\.\\" + letter + ":", access, FILE_SHARE_READ | FILE_SHARE_WRITE, None,
                         OPEN_EXISTING, 0, None)
     if h == INVALID_HANDLE_VALUE or h is None:
-        fail(f"{letter}: を開けない (管理者として実行しているか、ディスクが入っているか確認する)")
+        fail(f"{letter}: を開けません (管理者として実行しているか、ディスクが入っているかを確認してください)")
     try:
         geo = DiskGeometry()
         if not ioctl(h, IOCTL_DISK_GET_DRIVE_GEOMETRY, geo):
-            fail(f"{letter}: のディスクの形式を調べられない")
+            fail(f"{letter}: のディスクの形式を調べられません")
         total = geo.Cylinders * geo.TracksPerCylinder * geo.SectorsPerTrack * geo.BytesPerSector
         if geo.MediaType != MEDIA_F3_1PT44_512 or total != IMAGE_SIZE:
-            fail(f"{letter}: のディスクは 1.44MB ではない (形式 {geo.MediaType}, {total} バイト)", False)
+            fail(f"{letter}: のディスクは 1.44MB ではありません (形式 {geo.MediaType}, {total} バイト)", False)
 
         if verify_only:
             verify(h, image)
@@ -136,19 +136,19 @@ def run(path, letter, verify_only, ask):
                 fail("中止しました", False)
 
         if not ioctl(h, FSCTL_LOCK_VOLUME):
-            fail(f"{letter}: をほかのプログラムから切り離せない (エクスプローラーなどで開いていないか確認する)")
+            fail(f"{letter}: をほかのプログラムから切り離せません (エクスプローラーなどで開いていないかを確認してください)")
         ioctl(h, FSCTL_DISMOUNT_VOLUME)    # Windows が覚えているファイルシステムの情報を捨てる
 
         n = wintypes.DWORD()
         for off in range(0, IMAGE_SIZE, TRACK):
             chunk = ctypes.create_string_buffer(image[off:off + TRACK], TRACK)
             if not k32.WriteFile(h, chunk, TRACK, ctypes.byref(n), None) or n.value != TRACK:
-                fail(f"書き込みに失敗 (先頭から {off} バイト目)")
+                fail(f"書き込みに失敗しました (先頭から {off} バイト目)")
             print(f"\r書き込み {(off + TRACK) * 100 // IMAGE_SIZE:3d}%", end="", flush=True)
         print()
         verify(h, image)
         ioctl(h, FSCTL_UNLOCK_VOLUME)
-        return f"{letter}: に書き込み、読み戻して同じことを確認しました。SE/30 に入れて電源を入れてください"
+        return f"{letter}: に書き込み、読み戻して、内容がイメージと同じことを確認しました。SE/30 に入れて電源を入れてください"
     finally:
         k32.CloseHandle(h)
 

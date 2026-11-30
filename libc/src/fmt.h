@@ -17,14 +17,14 @@
 void fmt_putc(int c);
 
 /**
- * @brief 書式付きで端末に出す
+ * @brief 書式付きで出す (出力先は、使う側が用意する fmt_putc)
  * @param fmt 書式
  * @return 出した文字数
  */
 int printf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
 /**
- * @brief printf の引数を va_list で渡す形
+ * @brief 引数を va_list で受け取る版の printf
  * @param fmt 書式
  * @param ap  引数
  * @return 出した文字数
@@ -40,7 +40,7 @@ int vprintf(const char *fmt, va_list ap);
 int sprintf(char *buf, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 
 /**
- * @brief sprintf の引数を va_list で渡す形
+ * @brief 引数を va_list で受け取る版の sprintf
  * @param[out] buf 書き込み先
  * @param fmt 書式
  * @param ap  引数

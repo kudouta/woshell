@@ -33,7 +33,7 @@ void vt_putc(int c)
     if (c == '\n' && onlcr)
         vtcore_putc('\r');
     vtcore_putc(c);
-    /* 時計 (VIA) を読むのは遅いので、1 文字ごとには読まず、垂直同期の回数で見る */
+    /* タイマー (timer_now) を読むのは遅いので、1 文字ごとには読まず、垂直同期の回数で見る */
     if (video_vsync_count() - last_flush_vs >= AUTO_FLUSH_VSYNCS)
         vt_flush();
 }

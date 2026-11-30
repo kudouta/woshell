@@ -3,7 +3,7 @@
  * @brief SE/30 のローメモリ変数 (SE/30 の中だけで使う)
  *
  * ローメモリ変数は、Mac の ROM が RAM の先頭近くに置く値。名前は Inside Macintosh のものに合わせ、
- * 命名規則の例外として接頭辞を付けない (ScreenRow, MemTop など)。
+ * 命名規則 (名前の頭に module_ のような接頭辞を付ける) の例外として、接頭辞を付けない (ScreenRow, MemTop など)。
  */
 #ifndef MAC_H
 #define MAC_H

@@ -4,25 +4,25 @@
  *
  * 割り込み (68030 の自動ベクタ。SE/30 の GLU が各回路の割り込みをレベルにまとめる):
  *   スプリアス (ベクタ 24): 割り込みの受け付け中に要求が消えたとき。数えるだけ
- *   レベル1 (VIA1): 要因は IFR で見分ける
- *       CA2 = 時計の 1 秒, CA1 = 60.15Hz, SR = ADB のシフトレジスタ, CB1/CB2 = ADB のクロック/データ,
- *       T1 / T2 = タイマ。使うのは SR (ADB, adb.c) だけ。T2 は割り込みにせず時計に使う (via.c)
- *   レベル2 (VIA2): 要因は IFR で見分ける
+ *   レベル 1 (VIA1): 要因は IFR で見分ける
+ *       CA2 = 時計 (RTC) の 1 秒, CA1 = 60.15Hz, SR = ADB のシフトレジスタ, CB1/CB2 = ADB のクロック/データ,
+ *       T1 / T2 = タイマー。使うのは SR (ADB, adb.c) だけ。T2 は割り込みにせず、timer_now のカウンターに使う (via.c)
+ *   レベル 2 (VIA2): 要因は IFR で見分ける
  *       CA1 = スロット (内蔵ビデオの垂直同期と PDS のカード), CA2 = SCSI の DRQ, CB1 = ASC (音),
- *       CB2 = SCSI の IRQ, T1 / T2 = タイマ。使うのは CA1 (垂直同期) だけ。実機で 59.83Hz。
+ *       CB2 = SCSI の IRQ, T1 / T2 = タイマー。使うのは CA1 (垂直同期) だけ。実機で 59.83Hz。
  *       垂直同期のたびに、ベルの音 (ASC の FIFO) を補充する (beep.c)。
  *       VIA1 PB6 を 1 にすると下げる。MAME は 2 フレームに 1 回 (約 30Hz) しか入らない
- *   レベル3: SE/30 ではつながっていない。数えるだけ
- *   レベル4 (SCC): シリアル。最初は SCC の割り込みを止めておく。入ったら serial_irq (serial.c) に渡し、
- *       処理されなければ要因 (RR3) を残してもう一度止める
- *   レベル5, 6: SE/30 ではつながっていない。数えるだけ
- *   レベル7 (ベクタ 31): 割り込みボタン (NMI)。例外と同じエントリー (trapent.S) に入れ、
+ *   レベル 3: SE/30 ではつながっていない。数えるだけ
+ *   レベル 4 (SCC): シリアル。最初は SCC の割り込みをマスクしておく。入ったら serial_irq (serial.c) に渡し、
+ *       処理されなければ要因 (RR3) を残してもう一度マスクする
+ *   レベル 5, 6: SE/30 ではつながっていない。数えるだけ
+ *   レベル 7 (ベクタ 31): 割り込みボタン (NMI)。例外と同じエントリー (trapent.S) に入れ、
  *       trap_catch で構えていればそこへ戻る (構えていなければ trap.c が無視する)。エントリーは trap_nmi_entry で、
  *       1 回の押下で続けて入る NMI (実機で 2 万回以上) をまとめ、押下ごとに 1 回だけ trap_exc_entry へ進む
  * 例外 (バスエラーなど) も trapent.S のエントリーに入れる。
  *
- * 処理する相手がない要因が入ったら、要因を消して数える。
- * レベル3/5/6 は要因を消す方法がないので、もし入り続けると戻れない (割り込みボタンでは抜けられる)。
+ * 処理する関数がない要因が入ったら、要因を消して数える。
+ * レベル 3/5/6 は要因を消す方法がないので、もし入り続けると戻れない (割り込みボタンでは抜けられる)。
  */
 #include "irq.h"
 #include "platform.h"
@@ -40,11 +40,11 @@ static volatile uint32_t count[PLATFORM_IRQ_LEVELS];
 static volatile uint32_t unhandled_count[PLATFORM_IRQ_LEVELS];
 static volatile uint32_t unhandled_detail[PLATFORM_IRQ_LEVELS];
 
-#define VIA1_PB_VSYNC_OFF (0x40)    /* VIA1 ポートB ビット6: 1 にすると垂直同期の割り込みを下げる */
+#define VIA1_PB_VSYNC_OFF (0x40)    /* VIA1 ポート B ビット 6: 1 にすると垂直同期の割り込みを下げる */
 
 /* SCC (Z85C30)。SE/30 では 1 バイトずつ、B の制御 +0, A の制御 +2, B のデータ +4, A のデータ +6 */
 #define SCC_CTRL_A  (2)
-#define SCC_WR9     (9)             /* 割り込みの全体の許可 (ビット3 = MIE) とリセット */
+#define SCC_WR9     (9)             /* 割り込みの全体の許可 (ビット 3 = MIE) とリセット */
 #define SCC_RR3     (3)             /* 割り込みの要因 (A でだけ読める) */
 static volatile uint8_t *scc;
 
@@ -87,7 +87,7 @@ static void vsync_ack(void)
 }
 
 /* ---- SCC ----
- * SCC は続けて読み書きすると間に合わないことがあるので (約 2.2us 空ける)、VIA を 2 回読んで待つ */
+ * SCC は続けて読み書きすると間に合わないことがあるので (約 2.2us 空ける)、VIA を 2 回読んで待つ (VIA は 1 回の読み書きに約 1us かかる) */
 static void scc_wait(void)
 {
     (void)via_r(via_1, VIA_ORB);
@@ -111,7 +111,7 @@ static void scc_write_reg(int reg, uint8_t v)
     scc_wait();
 }
 
-/* SCC の割り込みを止める (ほかの設定はそのまま) */
+/* SCC の割り込みをマスクする (ほかの設定はそのまま) */
 static void scc_irq_off(void)
 {
     (void)scc[SCC_CTRL_A];          /* 読むとレジスタの指定が 0 に戻る (前の途中の状態を捨てる) */
@@ -123,7 +123,7 @@ void irq_init(void)
 {
     scc = (volatile uint8_t *)SCCRd;
 
-    /* 例外のベクタ (2-63) を差し替える。24-30 は割り込み (自動ベクタ)、31 はレベル7 = 割り込みボタン */
+    /* 例外のベクタ (2-63) を差し替える。24-30 は割り込み (自動ベクタ)、31 はレベル 7 = 割り込みボタン */
     volatile uint32_t *vec = (volatile uint32_t *)get_vbr();
     for (int v = 2; v < 64; v++)
         vec[v] = (uint32_t)trap_exc_entry;
@@ -134,9 +134,9 @@ void irq_init(void)
     vec[28] = (uint32_t)irq_level4_entry;
     vec[29] = (uint32_t)irq_level5_entry;
     vec[30] = (uint32_t)irq_level6_entry;
-    vec[31] = (uint32_t)trap_nmi_entry;         /* レベル7: 押下ごとに 1 回だけ trap_exc_entry へ */
+    vec[31] = (uint32_t)trap_nmi_entry;         /* レベル 7: 押下ごとに 1 回だけ trap_exc_entry へ */
 
-    /* SCC (レベル4) は、使う側が serial_irq を用意して設定するまで止めておく */
+    /* SCC (レベル 4) は、使う側が serial_irq を用意して設定するまでマスクしておく */
     scc_irq_off();
 }
 
@@ -151,7 +151,7 @@ void irq_enable(void)
     __asm__ volatile("move.w #0x2000, %%sr" ::: "memory");
 }
 
-/* 処理する相手がなかった割り込み。detail は要因のビット (VIA の IFR, SCC の RR3 など) */
+/* 処理する関数がなかった割り込み。detail は要因のビット (VIA の IFR, SCC の RR3 など) */
 static void unhandled(int level, uint32_t detail)
 {
     unhandled_count[level]++;
@@ -175,7 +175,7 @@ void irq_level1(void)
         via_w(via_1, VIA_IFR, other);
     if (other || !ifr)
         unhandled(1, other);
-    (void)via_clock();              /* 時計を進めておく */
+    (void)via_clock();              /* タイマーを進めておく */
 }
 
 void irq_level2(void)
@@ -185,11 +185,11 @@ void irq_level2(void)
     if (ifr & VIA_IRQ_CA1) {
         vsync_ack();
         via_w(via_2, VIA_IFR, VIA_IRQ_CA1);
-        irq_vsync_time = via_clock();   /* 時計を進めておき、時刻を残す */
+        irq_vsync_time = via_clock();   /* タイマーを進めておき、時刻を残す */
         irq_vsync_count++;
         beep_vsync();               /* ベルの音の補充 (beep.c) */
     }
-    const uint8_t other = ifr & ~VIA_IRQ_CA1;   /* SCSI, ASC, タイマは使っていない */
+    const uint8_t other = ifr & ~VIA_IRQ_CA1;   /* SCSI, ASC, タイマーは使っていない */
     if (other)
         via_w(via_2, VIA_IFR, other);
     if (other || !ifr)

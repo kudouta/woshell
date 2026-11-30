@@ -22,7 +22,7 @@ void beep_init(void);
 void beep_play(int hz, int ms);
 
 /**
- * @brief 音のデータを補充する (機種の部分の垂直同期の割り込みから呼ぶ)
+ * @brief 音のデータ (波形) を音源の FIFO に補充する (機種の部分の垂直同期の割り込みから呼ぶ)
  *
  * beep_init の前に呼ばれても何もしない。
  */

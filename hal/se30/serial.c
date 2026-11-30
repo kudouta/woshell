@@ -3,15 +3,15 @@
  * @brief SE/30 のシリアルポート (SCC Z85C30)
  *
  * SCC には 2 つのチャンネルがある (Apple の資料による割り当て):
- *   チャンネル A = モデムポート (SERIAL_MODEM), チャンネル B = プリンタポート (SERIAL_PRINTER)
+ *   チャンネル A = モデムポート (SERIAL_MODEM), チャンネル B = プリンターポート (SERIAL_PRINTER)
  * (MAME の macii.cpp では、チャンネル A のつなぎ先の名前が "printer" になっている)
- * 使うのは一度に 1 つ。使っていない方のチャンネルの割り込みは止めておく。
+ * 使うのは一度に 1 つ。使っていない方のチャンネルの割り込みはマスクしておく。
  *
  * SCC のアドレスはローメモリ変数 SCCRd ($1D8)。1 バイトずつ、B の制御 +0, A の制御 +2, B のデータ +4,
  * A のデータ +6。制御のレジスタは「番号を書いてから読む / 書く」(0 番はそのまま)。
  * WR9 (割り込みの全体の許可とリセット) と RR3 (割り込みの要因) は 2 つのチャンネルで 1 つ
  * (RR3 はチャンネル A の側からだけ読める)。
- * SCC は続けて読み書きすると間に合わないことがあるので (約 2.2us 空ける)、VIA を 2 回読んで待つ。
+ * SCC は続けて読み書きすると間に合わないことがあるので (約 2.2us 空ける)、VIA を 2 回読んで待つ (VIA は 1 回の読み書きに約 1us かかる)。
  *
  * 速さ: 両方のチャンネルの RTxC 端子に 3.6864MHz が入っている (MAME の macii.cpp と同じ)。
  *   57600bps 以下: ボーレート発生器 (BRG) をこのクロックで回し、16 倍のクロックで受ける。
@@ -19,7 +19,7 @@
  *   115200bps: BRG を使わず RTxC を直接 32 倍のクロックとして使う。230400bps は 16 倍。
  *              (MAME は RTxC を直接使う形を再現していないので、MAME では 57600 まで)
  *
- * 割り込み (レベル 4, platform.c から serial_irq を呼ぶ):
+ * 割り込み (レベル 4, irq.c から serial_irq を呼ぶ):
  *   受信: 1 文字ごと (受信 FIFO は 3 バイト。115200bps で約 260us 以内に読めばあふれない)
  *   送信: 送信バッファが空いたとき。送るものがなければ「送信割り込みの保留を消す」
  */
@@ -93,7 +93,7 @@ static uint8_t rd_ctrl(int ch, int reg)
 static void wr(int reg, uint8_t v) { wr_ctrl(ctrl, reg, v); }
 static uint8_t rd(int reg) { return rd_ctrl(ctrl, reg); }
 
-/* 送信バッファが空いていて送るものがあれば 1 バイト送る (割り込みを止めて呼ぶ) */
+/* 送信バッファが空いていて送るものがあれば 1 バイト送る (割り込みをマスクして呼ぶ) */
 static void tx_kick(void)
 {
     if (tx_head == tx_tail || !(rd(0) & RR0_TX_EMPTY))
@@ -133,8 +133,8 @@ int serial_init(int port, uint32_t baud)
         (void)scc[chan[p].ctrl];
         scc_wait();
     }
-    wr_ctrl(chan[SERIAL_MODEM].ctrl, 9, 0x00);      /* MIE = 0: SCC の割り込みをいったん止める */
-    for (int p = 0; p < 2; p++)                     /* 両方のチャンネルの割り込みを止める */
+    wr_ctrl(chan[SERIAL_MODEM].ctrl, 9, 0x00);      /* MIE = 0: SCC の割り込みをいったんマスクする */
+    for (int p = 0; p < 2; p++)                     /* 両方のチャンネルの割り込みをマスクする */
         wr_ctrl(chan[p].ctrl, 1, 0x00);
     cur_port = port;
     ctrl = chan[port].ctrl;
@@ -219,7 +219,7 @@ int serial_irq(void)
         }
         if (ip & ext_ip)
             wr(0, CMD_RESET_EXT);
-        if (ip & other_ip)                  /* 使っていない方のチャンネル: 割り込みを止める */
+        if (ip & other_ip)                  /* 使っていない方のチャンネル: 割り込みをマスクする */
             wr_ctrl(chan[1 - cur_port].ctrl, 1, 0x00);
         wr(0, CMD_RESET_IUS);
     }

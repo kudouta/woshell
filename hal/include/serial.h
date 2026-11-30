@@ -11,7 +11,7 @@
 #include <stdint.h>
 
 #define SERIAL_MODEM   (0)              /**< モデムポート (SE/30 では SCC のチャンネル A) */
-#define SERIAL_PRINTER (1)              /**< プリンタポート (SCC のチャンネル B) */
+#define SERIAL_PRINTER (1)              /**< プリンターポート (SCC のチャンネル B) */
 
 /**
  * @brief ポートと速さを決めて使えるようにする
@@ -56,7 +56,7 @@ struct serial_stats {
     uint32_t tx;                        /**< 送ったバイト数 */
     uint32_t rx_overflow;               /**< 受信のバッファがあふれた回数 */
     uint32_t rx_overrun;                /**< SCC の受信 FIFO があふれた回数 */
-    uint32_t framing;                   /**< 枠の誤りの回数 */
+    uint32_t framing;                   /**< フレーミングエラーの回数 */
 };
 
 /**

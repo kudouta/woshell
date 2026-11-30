@@ -1,13 +1,13 @@
-"""生セクタ形式のフロッピーイメージを作る (既定 800KB。4 つ目の引数に 1440 で 1.44MB)。
+"""生セクタ形式のフロッピーイメージを作る (既定は 800KB。4 つ目の引数に 1440 を渡すと 1.44MB)。
 
   1.44MB (MFM) は PC のフロッピーと同じ記録方式なので、PC の USB フロッピードライブで書き込める。
   SE/30 の ROM と SuperDrive は 1.44MB のディスクからも起動できる。
 
-  ブロック 0-1 : ブートブロック (boot.bin)
-  ブロック 2-  : ステージ2 (stage2.bin)
+  ブロック 0-1 : ブートブロック = ステージ 1 (boot.bin)
+  ブロック 2-  : ステージ 2 (stage2.bin)
 
 ブートブロック末尾の stage2_offset / stage2_size を書き換えて、
-ステージ1がステージ2を読み込めるようにする。
+ステージ 1 がステージ 2 を読み込めるようにする。
 """
 import struct
 import sys
@@ -26,13 +26,13 @@ def main():
     stage2 = open(stage2_path, "rb").read()
 
     if len(boot) != BOOT_SIZE:
-        sys.exit(f"boot.bin は {BOOT_SIZE} バイトのはずが {len(boot)} バイト")
+        sys.exit(f"boot.bin は {BOOT_SIZE} バイトのはずですが、{len(boot)} バイトです")
     if boot[:2] != b"LK":
-        sys.exit("boot.bin の先頭が 'LK' ではない")
+        sys.exit("boot.bin の先頭が 'LK' ではありません")
 
     size = (len(stage2) + BLOCK - 1) // BLOCK * BLOCK
     if STAGE2_OFFSET + size > disk_size:
-        sys.exit("ステージ2がディスクに収まらない")
+        sys.exit("ステージ 2 がディスクに収まりません")
     struct.pack_into(">II", boot, PATCH_AT, STAGE2_OFFSET, size)
 
     img = bytearray(disk_size)

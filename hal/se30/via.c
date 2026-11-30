@@ -1,8 +1,8 @@
 /**
  * @file via.c
- * @brief SE/30 の VIA (6522) の初期化と時計 (via.h, timer.h)
+ * @brief SE/30 の VIA (6522) の初期化とタイマー (via.h, timer.h)
  *
- * 時計: VIA1 タイマ2 (16 ビット, 減っていく, 約 83.7ms で一周) を読むたびに、前回からの差を足し込んで
+ * タイマー: VIA1 タイマー 2 (16 ビット, 減っていく, 約 83.7ms で一周) を読むたびに、前回からの差を足し込んで
  * 32 ビットにする。垂直同期の割り込みの中でも読むので、一周する前に必ず更新される。
  */
 #include "via.h"
@@ -46,13 +46,13 @@ void via_init(void)
     via_1 = (volatile uint8_t *)MAC_LOWMEM_L(0x01D4);  /* ローメモリ変数 VIA */
     via_2 = via_1 + 0x2000;
 
-    /* ROM が有効にした割り込みをすべて止め、残っているフラグも消す */
+    /* ROM が有効にした割り込みをすべてマスクし、残っているフラグも消す */
     via_w(via_1, VIA_IER, 0x7F);
     via_w(via_2, VIA_IER, 0x7F);
     via_w(via_1, VIA_IFR, 0x7F);
     via_w(via_2, VIA_IFR, 0x7F);
 
-    /* VIA1 タイマ2 を単発モードで回し続ける (0 を過ぎても減り続けるので時計に使える) */
+    /* VIA1 タイマー 2 を単発モードで回し続ける (0 を過ぎても減り続けるので、32 ビットのタイマーの元にできる) */
     via_w(via_1, VIA_ACR, via_r(via_1, VIA_ACR) & ~0x20);
     via_w(via_1, VIA_T2CL, 0xFF);
     via_w(via_1, VIA_T2CH, 0xFF);

@@ -13,7 +13,7 @@
 /** 内蔵ディスプレイの高さ (ドット) */
 #define VIDEO_H (342)
 
-/** 時計 (timer_now) の 1 秒あたりの進み = VIA のクロック (C7M / 10) */
+/** タイマー (timer_now) の 1 秒あたりの進み = VIA のクロック (C7M / 10) */
 #define TIMER_HZ (783360u)
 
 #endif

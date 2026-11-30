@@ -66,14 +66,14 @@ $(B)/demo/%.o: demo/%.c $(HEADERS)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 # ---- デモ ----
-# いつも hal の make を呼ぶ。中で何も変わらなければ、日付は変わらず、作り直しも起きない
+# いつも hal の make を呼ぶ。中で何も変わらなければ、ファイルの更新日時は変わらず、作り直しも起きない
 $(HAL_OUT) &: FORCE
 	$(MAKE) -C $(HAL) lib MACHINE=$(MACHINE) LOAD_ADDR=$(LOAD_ADDR)
 
 $(LIBC_OUT): FORCE
 	$(MAKE) -C $(LIBC) lib
 
-# libvterm は lib$(MACHINE) を、どれも libc を使うので、この順に並べる
+# libvterm は lib$(MACHINE) を使い、どちらも libc を使うので、この順に並べる
 # (libc.a はクロスコンパイラーの Linux 用の libc.a と取り違えないよう、パスで指定する)
 $(B)/stage2.elf: $(DEMO_OBJS) $(B)/libvterm.a $(HAL_OUT) $(LIBC_OUT) $(HAL)/$(MACHINE)/stage2.ld
 	$(CC) $(LDFLAGS) -T $(HAL)/$(MACHINE)/stage2.ld -o $@ $(HAL)/build/crt0.o $(DEMO_OBJS) \

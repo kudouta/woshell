@@ -21,7 +21,7 @@
 #define ASC_MODE        (0x801)
 #define ASC_FIFO_MODE   (0x803)
 #define ASC_FIFO_STAT   (0x804)
-#define ASC_VOLUME      (0x806)     /* ビット5-7 = スピーカーへの音量 (0-7), ビット2-4 = ASC 内部の音量 */
+#define ASC_VOLUME      (0x806)     /* ビット 5-7 = スピーカーへの音量 (0-7), ビット 2-4 = ASC 内部の音量 */
 #define ASC_CLOCK       (0x807)
 
 #define FIFO_HALF       (0x200)

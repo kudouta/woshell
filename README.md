@@ -1,6 +1,6 @@
 # woshell
 
-Macintosh SE/30 専用のベアメタル実装評価用に作った簡易shellです。woshellの使い方は `src/README.md` を参照願います。
+Macintosh SE/30 専用の簡易シェルです。ベアメタル（OS を使わずにハードウェアを直接動かすこと）での実装を試すために作りました。woshell の使い方は `src/README.md` を参照してください。
 
 ## English summary
 
@@ -17,7 +17,7 @@ Windows 11 の WSL（Ubuntu 22.04 以降）で確認しています。Linux の�
 
 - WSL の Ubuntu
 - MAME（`macse30` が動くもの）。`mame` の名前で起動できるようにしておきます
-- SE/30で動かすなら: Macintosh SE/30 本体、Windows の Python、USB の 1.44MB フロッピードライブ。純正 ROM でのみ動作確認しています（改造 ROM での動作は保証していません）。
+- SE/30 で動かすなら: Macintosh SE/30 本体、Windows の Python、USB の 1.44MB フロッピードライブ。純正 ROM でのみ動作確認しています（改造 ROM での動作は保証していません）。
 - **SE/30 の ROM はこのリポジトリーに含みません**。MAME で使う ROM は自分で用意してください
 
 ## 手順
@@ -40,7 +40,7 @@ Windows 11 の WSL（Ubuntu 22.04 以降）で確認しています。Linux の�
    mame macse30
    ```
 
-4. SE/30で動かすときは、管理者のコマンドプロンプトでフロッピーに書き、SE/30 に入れて起動します。
+4. SE/30 で動かすときは、管理者のコマンドプロンプトでフロッピーに書き、SE/30 に入れて起動します。
 
    ```
    python hal/tools/se30/writefloppy.py build/woshell1440.img
@@ -50,7 +50,7 @@ Windows 11 の WSL（Ubuntu 22.04 以降）で確認しています。Linux の�
 
 ```
 wsl make test           # 端末ライブラリー (vtermlib) を PC で確認
-wsl make clean          # build/ および hal、vtermlib、libc の build/ をクリーン
+wsl make clean          # build/ と、hal、vtermlib、libc の build/ を消す
 wsl make -C vtermlib    # 端末デモ vtermlib/build/vterm1440.img を生成
 ```
 
@@ -60,7 +60,7 @@ wsl make -C vtermlib    # 端末デモ vtermlib/build/vterm1440.img を生成
 |---|---|---|
 | `CROSS` | `m68k-linux-gnu-` | クロスコンパイラーの接頭辞 |
 | `MACHINE` | `se30` | 機種（`hal/<機種>` を使う）。`se30` 固定 |
-| `FONT` | `assets/font/vt6x12.txt` | 端末で使用するフォント定義（テキスト）。`vtermlib/` からの相対パスで書く。文字の大きさが変わると、画面の桁数と行数も変わる |
+| `FONT` | `assets/font/vt6x12.txt` | 端末で使用するフォント定義（テキスト）。`vtermlib/` からの相対パスで書く。フォントの大きさが変わると、画面の桁数と行数も変わる |
 | `EXTRA_CFLAGS` | なし | 追加のコンパイラーオプション |
 | `HOSTCC` | `gcc` | `make test` で使うホストコンパイラー |
 
@@ -70,11 +70,11 @@ wsl make -C vtermlib    # 端末デモ vtermlib/build/vterm1440.img を生成
 |---|---|
 | `build/woshell1440.img` | 1.44MB のフロッピーイメージ（ブートブロック + プログラム） |
 | `build/stage2.elf` | リンクしたプログラム。`-g` 付き（gdb、addr2line、`objdump -S` 用） |
-| `build/stage2.bin` | フロッピーに入れるプログラム（`stage2.elf` から情報を落としたもの） |
+| `build/stage2.bin` | フロッピーに入れるプログラム（`stage2.elf` から、読み込む中身だけを objcopy で取り出したもの） |
 | `build/stage2.lst` | 逆アセンブルとソースを並べたもの |
 | `build/syms.txt` | シンボルの一覧（`nm` の結果） |
 | `build/version.h` | 版と `git describe` の結果（「版」を参照） |
-| `hal/build/libse30.a`、`crt0.o`、`boot.bin` | SE/30依存レイヤー、スタートアップ（エントリーポイント）、ブートブロック |
+| `hal/build/libse30.a`、`crt0.o`、`boot.bin` | SE/30 に依存するレイヤー、スタートアップ（エントリーポイント）、ブートブロック |
 | `vtermlib/build/libvterm.a` | 端末ライブラリー（フォントも入る） |
 | `libc/build/libc.a` | 自前の小さな C ライブラリー |
 
@@ -83,9 +83,9 @@ wsl make -C vtermlib    # 端末デモ vtermlib/build/vterm1440.img を生成
 - **MAME**: `mame macse30` はこのフォルダーの `macse30.ini` を読み、`build/woshell1440.img` をフロッピーに入れて起動します。端末デモは `mame macse30 -flop1 vtermlib/build/vterm1440.img` で動きます。
 - **実機**: 書いたフロッピーは Windows からは読めない形式になります。一度も初期化していないディスクは書けないことがあるので、先に Windows で初期化しておきます。
 
-MAME の SE/30 は音源（ASC）が「不完全」とされていて、起動の前に警告の画面が出ます。`ui.ini` の設定で、14 日以内に一度見ていれば出さないようにしてあります。
+MAME の SE/30 は音源チップ（ASC）が「不完全」とされていて、起動の前に警告の画面が出ます。`ui.ini` の設定で、14 日以内に一度見ていれば出さないようにしてあります。
 
-MAME でシリアルを使うときは、下記のように起動します。両方のポートが TCP の待ち受けになります（モデムポートが 2333 番、プリンターポートが 2334 番）。shellは起動のときモデムポートを使うので、`python tools/common/serterm.py` か telnet の端末で 2333 番につなぎます。なお MAME の SE/30 では、モデムポートのチャンネル A の名前が `printer` になっています。
+MAME でシリアルを使うときは、下記のように起動します。両方のポートが TCP の待ち受けになります（モデムポートが 2333 番、プリンターポートが 2334 番）。woshell は起動のときモデムポートを使うので、`python tools/common/serterm.py` か telnet の端末で 2333 番につなぎます。なお MAME の SE/30 では、モデムポートのチャンネル A の名前が `printer` になっています。
 
 ```
 mame macse30 -printer null_modem -bitb1 socket.127.0.0.1:2333 -modem null_modem -bitb2 socket.127.0.0.1:2334
@@ -97,7 +97,7 @@ mame macse30 -printer null_modem -bitb1 socket.127.0.0.1:2333 -modem null_modem 
 
 | 項目 | 結果 |
 |---|---|
-| 起動 | フロッピーから起動し、ROM の起動アイコンと 3 行のメッセージが出る。`RAM 8192 KB`（ROM が見つけた 8MB） |
+| 起動 | フロッピーから起動し、ROM の起動アイコンと 3 行のメッセージが出る。`RAM 8192 KB`（20MB 積んでいるが、ROM が見つけたのは 8MB。くわしくは `hal/README.md` の「RAM の量」） |
 | 式と変数、エラーの表示 | OK。知らない名前は `undefined symbol` を出してプロンプトに戻る |
 | エスケープシーケンス | `printf` で太字、反転、下線、倍幅の行が出る |
 | `wo` | 約 3 秒で右端から左端へ泳ぐ |
@@ -122,10 +122,10 @@ mame macse30 -printer null_modem -bitb1 socket.127.0.0.1:2333 -modem null_modem 
 - `ramscan` は実機では止まります。物理 8〜16MB の範囲だけなら動きますが、16MB より上を調べると止まります。8MB より上の RAM を使うには、System 7 の MODE32 と同じように、自前の MMU テーブルを作る必要があると考えています
 - PRAM の `$10` 番地は、ROM が PRAM の中身が正しいかを見る印（`$A8`）です。書き換えると、起動し直したときに ROM が PRAM を初期化します
 
-## build時の注意
+## ビルドの注意
 
 1. `stage2.elf` から `stage2.bin` を作り、`hal/tools/se30/mkfloppy.py` でブートブロックと一緒にフロッピーイメージにします。
-2. リンクの順は `crt0.o`、shell、シンボルテーブル、`-lvterm -lse30 libc/build/libc.a -lgcc` です。`libvterm` は `libse30` を使い、どれも `libc` を使います。`libc.a` を `-lc` でなくパスで渡すわけは `libc/README.md` にあります。
+2. リンクの順は `crt0.o`、シェル、シンボルテーブル、`-lvterm -lse30 libc/build/libc.a -lgcc` です。`libvterm` は `libse30` を使い、どれも `libc` を使います。`libc.a` を `-lc` でなくパスで渡すわけは `libc/README.md` にあります。
 
 **シンボルテーブル**: シェルからプログラムの関数や変数を名前で呼べるよう、シンボル（`nm` の T / D / B / R）をテーブルにしてプログラムに入れます。テーブルを入れると大きさが変わってアドレスがずれるので、次のように 3 回リンクします。
 

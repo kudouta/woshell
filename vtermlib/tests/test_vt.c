@@ -70,7 +70,7 @@ int main(void)
     fresh();
     for (int i = 0; i < VTCORE_COLS; i++)
         feed("a");
-    CHECK(vtcore_state.x == VTCORE_COLS - 1 && vtcore_state.y == 0);       /* 右端に書いた直後は、まだ右端にいる */
+    CHECK(vtcore_state.x == VTCORE_COLS - 1 && vtcore_state.y == 0);       /* 右端に書いた直後は、カーソルはまだ右端にいる */
     feed("b");
     CHECK(vtcore_state.y == 1 && vtcore_state.x == 1);
     CHECK_STR(row(1), "b");

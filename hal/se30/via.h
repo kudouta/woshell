@@ -1,6 +1,6 @@
 /**
  * @file via.h
- * @brief SE/30 の VIA (6522) と時計 (SE/30 の中だけで使う)
+ * @brief SE/30 の VIA (6522) とタイマー (SE/30 の中だけで使う)
  *
  * VIA1 のアドレスはローメモリ変数 VIA ($01D4) から取る。VIA2 は VIA1 の $2000 先
  * (MAME の macii.cpp: VIA1 $50F00000, VIA2 $50F02000)。レジスタは $200 おき。
@@ -60,20 +60,20 @@ static inline void via_w(volatile uint8_t *via, uint32_t reg, uint8_t v)
 }
 
 /**
- * @brief VIA のアドレスを決め、ROM が有効にした割り込みを止め、時計 (タイマ2) を回し始める
+ * @brief VIA のアドレスを決め、ROM が有効にした割り込みをマスクし、32 ビットのタイマー (VIA1 タイマー 2) を回し始める
  *
  * platform_init の最初に呼ぶ。
  */
 void via_init(void);
 
 /**
- * @brief VIA1 タイマ2 を 16 ビットの減算カウンタとして読む (約 83.7ms で一周)
+ * @brief VIA1 タイマー 2 を 16 ビットの減算カウンタとして読む (約 83.7ms で一周)
  * @return 今の値 (減っていく)
  */
 uint16_t via_timer(void);
 
 /**
- * @brief 32 ビットの時計 (VIA のカウント, 増えていく)。約 91 分で一周する
+ * @brief 32 ビットのタイマー (VIA のカウント, 増えていく)。約 91 分で一周する
  *
  * 一周 (83.7ms) に 1 回以上読む必要があるので、垂直同期の割り込みでも読んでいる。
  * @return 今の値

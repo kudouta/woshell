@@ -298,7 +298,7 @@ void shell_vars(void)
         printf("%-16s = %d = 0x%x\n", vars[i].name, (int)vars[i].value, (unsigned)vars[i].value);
 }
 
-/* 文字列は使い回す場所に置く (古いものから上書きされる) */
+/* 文字列は決まった大きさの領域に置き、いっぱいになったら古いものから上書きする */
 static char pool[POOL_SIZE];
 static int pool_pos;
 
@@ -328,7 +328,7 @@ static void str_copy(char *d, const char *s, int max)
 
 static const struct symtab_entry *sym_find(const char *name)
 {
-    int lo = 0, hi = symtab_count - 1;     /* 表は名前の順 */
+    int lo = 0, hi = symtab_count - 1;     /* 表は名前の順に並んでいる (二分探索で引く) */
     while (lo <= hi) {
         const int mid = (lo + hi) / 2;
         const char *a = symtab_table[mid].name, *b = name;

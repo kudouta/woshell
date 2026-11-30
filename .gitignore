@@ -4,5 +4,5 @@ vtermlib/build/
 hal/build/
 libc/build/
 
-# MAME の実行で作られるもの。ROM は著作物なので絶対に入れない
+# MAME の実行で作られるもの。ROM は著作物なので、絶対にリポジトリーに入れない
 mame/

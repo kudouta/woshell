@@ -5,7 +5,7 @@ C の標準ライブラリーのうち、今使っている関数だけを自前
 | ファイル | 関数 | 理由 |
 |---|---|---|
 | `src/mem.c` | `memcpy`、`memset` | GCC は `-ffreestanding` でも、構造体のコピーや大きな配列の初期化をこれらの呼び出しに置き換えることがある。C の標準ライブラリーをリンクしないので、自前で用意する |
-| `src/fmt.c`、`src/fmt.h` | `printf`、`vprintf`、`sprintf`、`vsprintf` | 書式付き出力。出力先は、使う側が `fmt_putc` を用意して決める（woshell は画面とシリアル、端末デモは端末） |
+| `src/fmt.c`、`src/fmt.h` | `printf`、`vprintf`、`sprintf`、`vsprintf` | 書式付き出力。出力先は、使う側が `fmt_putc` を用意して決める（例: woshell では画面とシリアル、端末デモでは端末） |
 
 Linux では `make`、Windows では `wsl make` のように WSL から、このフォルダーで実行します。
 

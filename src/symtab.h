@@ -3,7 +3,7 @@
  * @brief プログラムのシンボルテーブル (関数や変数の名前とアドレス)
  *
  * build/symtab.c は、リンクした結果 (nm) から tools/common/mksymtab.py が作る。
- * 表の大きさでアドレスがずれないよう、Makefile で 3 回リンクする (README の「しくみ」)。
+ * 表の大きさでアドレスがずれないよう、Makefile で 3 回リンクする (README の「ビルドの注意」)。
  * シェルのコマンドの関数 (cmd_help など) は、cmd_ を外した名前 (help) でも入っている (型 'C')。
  */
 #ifndef SYMTAB_H

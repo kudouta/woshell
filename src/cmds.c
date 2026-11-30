@@ -272,7 +272,7 @@ int cmd_serial(void)
     return (int)serial_baud();
 }
 
-/* ポートを変える (速さはそのまま)。0 / 'a' / 'm' = モデムポート, 1 / 'b' / 'p' = プリンタポート */
+/* ポートを変える (速さはそのまま)。0 / 'a' / 'm' = モデムポート, 1 / 'b' / 'p' = プリンターポート */
 int cmd_port(int p)
 {
     int n;
@@ -362,7 +362,7 @@ int cmd_d(uint32_t addr, int n, int width)
         n = 128 / d_width;
     const uint32_t start = d_next;
     uint32_t end = start + (uint32_t)n * (uint32_t)d_width;
-    /* 行は 16 バイトごと。start が幅の倍数でないときは、行の先頭もその分ずらして、start の値が欄に入るようにする */
+    /* 行は 16 バイトごと。start が幅の倍数でないときは、行の先頭もその分ずらして、start の値が表示の列に合うようにする */
     const uint32_t off = start & (uint32_t)(d_width - 1);
     for (uint32_t line = ((start - off) & ~15u) + off; line < end; line += 16) {
         printf("%08x:  ", (unsigned)line);
@@ -456,7 +456,7 @@ void *malloc(uint32_t n)
 
 void free(void *p)
 {
-    (void)p;                            /* 取り出すだけで、戻さない */
+    (void)p;                            /* 確保したメモリは返さない (malloc は取り出すだけ) */
 }
 
 int cmd_mem(void)

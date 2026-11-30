@@ -4,6 +4,7 @@
  *
  * 呼んだ関数がバスエラーなどの例外を起こしたり、割り込みボタン (NMI) が押されたりしたら、
  * trap_catch() を呼んだところへ戻る (setjmp / longjmp と同じ考え方)。
+ * trap_catch で戻り先を決めておくことを、ここでは「構える」と呼ぶ。
  *
  * @code
  *   struct trap_info info;
@@ -53,7 +54,7 @@ const char *trap_name(int vector);
 /**
  * @brief 構えていないときに例外が起きたら呼ばれる (使う側が用意する)
  *
- * 画面に知らせるなどする。戻ると機械は止まる。構えていないときの割り込みボタンは無視され、呼ばれない。
+ * 画面に知らせるなどする。戻ると本体は止まる。構えていないときの割り込みボタンは無視され、呼ばれない。
  * @param info 例外の内容
  */
 void trap_fatal(const struct trap_info *info);

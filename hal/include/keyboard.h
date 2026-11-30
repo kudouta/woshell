@@ -16,7 +16,7 @@
 enum {
     KEYBOARD_UP = 0x100, KEYBOARD_DOWN, KEYBOARD_LEFT, KEYBOARD_RIGHT,
     KEYBOARD_HOME, KEYBOARD_END, KEYBOARD_PGUP, KEYBOARD_PGDN,
-    KEYBOARD_DEL,                       /**< 前へ消す Del (Delete = 後退は 0x7F) */
+    KEYBOARD_DEL,                       /**< Del キー (カーソルの後ろの文字を消す。後退の Delete キーは 0x7F) */
     KEYBOARD_HELP,                      /**< 拡張キーボードの Help (Insert の位置) */
     KEYBOARD_CLEAR,                     /**< テンキーの Clear */
     KEYBOARD_F1, KEYBOARD_F2, KEYBOARD_F3, KEYBOARD_F4, KEYBOARD_F5, KEYBOARD_F6,
