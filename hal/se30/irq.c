@@ -12,6 +12,10 @@
  *       CB2 = SCSI の IRQ, T1 / T2 = タイマー。使うのは CA1 (垂直同期) だけ。実機で 59.83Hz。
  *       垂直同期のたびに、ベルの音 (ASC の FIFO) を補充する (beep.c)。
  *       VIA1 PB6 を 1 にすると下げる。MAME は 2 フレームに 1 回 (約 30Hz) しか入らない
+ *       (つながりは SE/30 の回路図 https://github.com/CayMac-Team/Schematics による:
+ *        PAL UI6 の IRQ*(6) -> GLUE -> VIA2 CA1, VIA1 PB6 = VSYNCEN*。
+ *        割り込みの出し方と 59.83Hz (1 フレーム 704 x 372) は、https://github.com/TheRealBolle/SE30 の
+ *        PAL の JEDEC ファイル UI6_16v8.JED と UG6_16v8.JED を論理式に戻して確かめ、実機で測った)
  *   レベル 3: SE/30 ではつながっていない。数えるだけ
  *   レベル 4 (SCC): シリアル。最初は SCC の割り込みをマスクしておく。入ったら serial_irq (serial.c) に渡し、
  *       処理されなければ要因 (RR3) を残してもう一度マスクする
