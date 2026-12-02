@@ -2,8 +2,9 @@
  * @file via.h
  * @brief SE/30 の VIA (6522) とタイマー (SE/30 の中だけで使う)
  *
- * VIA1 のアドレスはローメモリ変数 VIA ($01D4) から取る。VIA2 は VIA1 の $2000 先
- * (MAME の macii.cpp: VIA1 $50F00000, VIA2 $50F02000)。レジスタは $200 おき。
+ * VIA1 のアドレスはローメモリ変数 VIA ($01D4) から取る (実機で $50F00000)。VIA2 は VIA1 の $2000 先。
+ * レジスタは $200 おき。Apple の資料 (Guide to the Macintosh Family Hardware 2nd ed. の 4 章) には
+ * レジスタの名前しかないので、VIA2 の位置とレジスタの間隔は実機で確かめた。
  * VIA のクロックは C7M/10 = 783.36kHz (1 カウント 約 1.277us)。
  */
 #ifndef SE30_VIA_H

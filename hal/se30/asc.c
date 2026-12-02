@@ -2,8 +2,11 @@
  * @file asc.c
  * @brief SE/30 の ASC (Apple Sound Chip) で PCM を鳴らす (汎用)
  *
- * ASC (MAME の asc.cpp): VIA1 + $14000。$000-$3FF に書くと FIFO A, $400-$7FF は FIFO B の
+ * ASC: VIA1 + $14000。$000-$3FF に書くと FIFO A, $400-$7FF は FIFO B の
  * 末尾に追加される。FIFO は 1024 サンプル。$804 (状態) を読むと割り込みが下がる。
+ * Apple の資料 (Guide to the Macintosh Family Hardware 2nd ed. の 13 章と表 4-20) にあるのは、
+ * RAM が 1KB x 2 (または 512 バイト x 4) であること、22.255kHz、割り込みが VIA2 に入ることまで。
+ * 番地とレジスタ ($801, $803, $804, $806, $807) の使い方は、実機で鳴らして確かめた。
  *
  * FIFO の補充: FIFO にどれだけ残っているかを時間から計算し、目標 (ASC_TARGET) に足りない分だけ書く。
  * ASC は 15.6672MHz / 704 (約 22,254Hz) で 1 サンプルずつ消費し、VIA のタイマーは 15.6672MHz / 20 なので、
@@ -58,7 +61,7 @@ void asc_init(asc_render_fn fn, int v)
     asc_set_volume(v);
 
     asc[ASC_MODE] = 1;                  /* FIFO モード */
-    asc[ASC_CLOCK] = 0;                 /* 22,257Hz (実機は約 22,254Hz) */
+    asc[ASC_CLOCK] = 0;                 /* 15.6672MHz / 704 = 約 22,254Hz (資料では 22.255kHz) */
     asc[ASC_FIFO_MODE] = 0x80;          /* FIFO を空にする */
     asc[ASC_FIFO_MODE] = 0x00;
 

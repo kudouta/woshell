@@ -3,8 +3,8 @@
  * @brief ADB キーボードの読み取り (VIA1 のシフトレジスタ経由)
  *
  * Mac II の系統 (SE/30 を含む) では、ADB の送受信回路と VIA1 が次のようにつながっている
- * (Guide to the Macintosh Family Hardware 8 章, Linux の drivers/macintosh/via-macii.c,
- *  MAME の macadb.cpp を参考にした):
+ * (Guide to the Macintosh Family Hardware 2nd ed. の表 4-14 と 8 章, Linux の drivers/macintosh/via-macii.c
+ *  を参考にし、実機で確かめた):
  *   VIA1 ポート B ビット 4-5: 送受信回路への状態 (00 = コマンド, 01 = 偶数バイト, 10 = 奇数バイト, 11 = 待機)
  *   VIA1 ポート B ビット 3  : 送受信回路からの合図 (0 = 有効)。意味は状態によって変わる
  *   VIA1 シフトレジスタ     : 1 バイトずつやり取りする (クロックは送受信回路が CB1 に出す)
