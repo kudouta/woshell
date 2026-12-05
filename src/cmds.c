@@ -388,7 +388,7 @@ static uint32_t to_us(uint32_t ticks)
 
 #define FD_STEP_BUSY_US (2000)      /* 「ステップ中」が出るのを待つ時間 */
 #define FD_STEP_DONE_MS (30)        /* ステップが終わるのを待つ時間 */
-#define FD_STEP_EXTRA_US (5000)     /* 「ステップ中」が見えないとき足して待つ時間の既定値 (実機の SuperDrive で足りた値、2026-12-06) */
+#define FD_STEP_EXTRA_US (12000)    /* 「ステップ中」が見えないとき足して待つ時間の既定値 (実機の SuperDrive で、モーターを回した後でも足りた値。5000 では足りないことがあった。2026-12-06) */
 
 /*
  * 1 トラック動いて、ステップが終わるのを待つ。終わらなければ -1。

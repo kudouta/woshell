@@ -179,7 +179,7 @@ int cmd_fdtach(int drive);
  * @brief ヘッドをトラック 0 まで戻してから、指定のトラックへ動かす (調査用。fdtach でゾーンごとの回転数を測るため)
  * @param drive 0 = 内蔵、1 = 外付け
  * @param track トラック (0-79)
- * @param step_us ドライブが「ステップ中」を出さないとき、1 ステップごとに足して待つ時間 (マイクロ秒。0 で既定の 5000。実機の SuperDrive は「ステップ中」を出さず、5000 で足りた)
+ * @param step_us ドライブが「ステップ中」を出さないとき、1 ステップごとに足して待つ時間 (マイクロ秒。0 で既定の 12000。実機の SuperDrive は「ステップ中」を出さず、モーターを回した後は 5000 では足りなかった)
  * @return トラック。失敗したら -1
  */
 int cmd_fdseek(int drive, int track, int step_us);
