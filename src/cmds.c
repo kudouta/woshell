@@ -47,7 +47,7 @@ static const struct { const char *usage, *text; } help_items[] = {
     { "fd [drive]",               "floppy drive registers (0 = internal, 1 = external)" },
     { "fdcmd drive,reg[,us]",     "send a drive command (2 motor on, 6 off, 7 eject)" },
     { "fdtach [drive]",           "spin the disk and count tach pulses (rpm)" },
-    { "fdseek drive,track",       "move the head to a track (0-79) via track 0" },
+    { "fdseek drive,track[,us]",  "move the head to a track (0-79) via track 0 (us: extra wait per step)" },
     { "fdwatch drive,reg",        "show changes of one drive register (key = stop)" },
     { "fdeject [drive[,us]]",     "eject the disk and wait until it is out (max 2 s)" },
     { "cls",                      "clear screen" },
@@ -373,24 +373,79 @@ int cmd_fdtach(int drive)
     return pulses;
 }
 
-/* 1 トラック動いて、ステップが終わるのを待つ (最大 30ms)。終わらなければ -1 */
-static int fd_step(void)
+/* ステップの時間の記録 (実機で、ステップ中の表示が出るまでの時間を調べるため) */
+struct fd_step_stats {
+    int steps;          /* 送ったステップの数 */
+    int no_busy;        /* 「ステップ中」(番地 1 が L) が一度も見えなかった回数 */
+    uint32_t busy_max;  /* コマンドから L が見えるまでの最長 (タイマーの刻み) */
+    uint32_t done_max;  /* コマンドから H に戻るまでの最長 (タイマーの刻み) */
+};
+
+static uint32_t to_us(uint32_t ticks)
 {
-    floppy_command(FLOPPY_CMD_STEP, 0);
-    for (int i = 0; i < 300; i++) {
-        floppy_delay_us(100);
-        if (floppy_sense(FLOPPY_REG_STEPPING))      /* H = ステップが終わった */
-            return 0;
-    }
-    return -1;
+    return (uint32_t)((uint64_t)ticks * 1000000u / TIMER_HZ);
 }
 
-int cmd_fdseek(int drive, int track)
+#define FD_STEP_BUSY_US (2000)      /* 「ステップ中」が出るのを待つ時間 */
+#define FD_STEP_DONE_MS (30)        /* ステップが終わるのを待つ時間 */
+#define FD_STEP_EXTRA_US (5000)     /* 「ステップ中」が見えないとき足して待つ時間の既定値 (実機の SuperDrive で足りた値、2026-12-06) */
+
+/*
+ * 1 トラック動いて、ステップが終わるのを待つ。終わらなければ -1。
+ * 番地 1 が L (ステップ中) になるのを最大 2ms 待ち、それから H に戻るのを待つ。
+ * L が見えないときは 2ms 待ち、さらに step_us マイクロ秒待ってから終わったとみなす。
+ */
+static int fd_step(struct fd_step_stats *st, uint32_t step_us)
 {
-    if (track < 0 || track > 79) {
-        printf("usage: fdseek drive, track (0-79)\n");
+    floppy_command(FLOPPY_CMD_STEP, 0);
+    (void)floppy_sense(FLOPPY_REG_STEPPING);
+    const uint32_t t0 = timer_now();
+    int busy = 0;
+    uint32_t t;
+    st->steps++;
+    for (;;) {
+        t = timer_now() - t0;
+        if (!floppy_sense_now()) {
+            busy = 1;
+            break;
+        }
+        if (t >= (uint32_t)((uint64_t)FD_STEP_BUSY_US * TIMER_HZ / 1000000u))
+            break;
+    }
+    if (!busy) {
+        st->no_busy++;
+        if (step_us)
+            floppy_delay_us(step_us);
+        return 0;
+    }
+    if (t > st->busy_max)
+        st->busy_max = t;
+    while (!floppy_sense_now()) {                   /* L = まだステップ中 */
+        t = timer_now() - t0;
+        if (t >= TIMER_HZ / 1000u * FD_STEP_DONE_MS)
+            return -1;
+    }
+    t = timer_now() - t0;
+    if (t > st->done_max)
+        st->done_max = t;
+    return 0;
+}
+
+static void fd_print_step_stats(const struct fd_step_stats *st)
+{
+    printf("  %d steps: busy seen after max %u us, done after max %u us, no busy %d times\n",
+           st->steps, (unsigned)to_us(st->busy_max), (unsigned)to_us(st->done_max), st->no_busy);
+}
+
+int cmd_fdseek(int drive, int track, int step_us)
+{
+    if (track < 0 || track > 79 || step_us < 0) {
+        printf("usage: fdseek drive,track[,us] (track 0-79)\n");
         return -1;
     }
+    if (step_us == 0)
+        step_us = FD_STEP_EXTRA_US;
+    struct fd_step_stats st = { 0, 0, 0, 0 };
     floppy_init();
     floppy_select(drive);
     floppy_delay_us(100);
@@ -398,8 +453,23 @@ int cmd_fdseek(int drive, int track)
     floppy_command(FLOPPY_CMD_DIR_OUT, 0);
     int n = 0;
     while (floppy_sense(FLOPPY_REG_TRACK0)) {       /* H = トラック 0 ではない */
-        if (n++ >= 90 || fd_step() < 0) {
-            printf("track 0 not found (%d steps)\n", n);
+        if (n++ >= 90 || fd_step(&st, (uint32_t)step_us) < 0) {
+            /* ステップが遅れて動いているかもしれないので、番地 A を最大 3 秒見る */
+            (void)floppy_sense(FLOPPY_REG_TRACK0);
+            const uint32_t t0 = timer_now();
+            int l = 0;
+            while (to_ms(timer_now() - t0) < 3000) {
+                if (!floppy_sense_now()) {
+                    l = 1;
+                    break;
+                }
+            }
+            if (l)
+                printf("track 0 not found (%d steps); track 0 went L %u ms later\n", n,
+                       (unsigned)to_ms(timer_now() - t0));
+            else
+                printf("track 0 not found (%d steps); still H after 3 s\n", n);
+            fd_print_step_stats(&st);
             floppy_deselect();
             return -1;
         }
@@ -407,13 +477,15 @@ int cmd_fdseek(int drive, int track)
     /* 内へ track 回動く */
     floppy_command(FLOPPY_CMD_DIR_IN, 0);
     for (int i = 0; i < track; i++) {
-        if (fd_step() < 0) {
+        if (fd_step(&st, (uint32_t)step_us) < 0) {
             printf("step %d did not finish\n", i + 1);
+            fd_print_step_stats(&st);
             floppy_deselect();
             return -1;
         }
     }
     printf("drive %d: track %d (%d steps out to track 0 first)\n", drive, track, n);
+    fd_print_step_stats(&st);
     floppy_deselect();
     return track;
 }
@@ -475,11 +547,6 @@ int cmd_fdeject(int drive, int us)
 }
 
 /* ---- 画面の速さ ---- */
-
-static uint32_t to_us(uint32_t ticks)
-{
-    return (uint32_t)((uint64_t)ticks * 1000000u / TIMER_HZ);
-}
 
 /* 画面全体の読み出し・書き込み・上へずらす時間と、文字を流す速さを測る */
 int cmd_scrbench(int lines)
