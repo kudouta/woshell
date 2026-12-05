@@ -153,6 +153,53 @@ int cmd_baud(int n);
 int cmd_serout(int on);
 
 /**
+ * @brief フロッピードライブのレジスター 16 個の状態を出す (調査用)
+ * @param drive 0 = 内蔵、1 = 外付け
+ * @return 0
+ */
+int cmd_fd(int drive);
+
+/**
+ * @brief フロッピードライブにコマンドを送る (調査用。2 = モーター、6 = 止める、7 = 取り出す など)
+ * @param drive 0 = 内蔵、1 = 外付け
+ * @param reg   コマンドの番号 (0-15)
+ * @param us    PH3 を H にしておく時間 (マイクロ秒)。0 なら 10
+ * @return 0
+ */
+int cmd_fdcmd(int drive, int reg, int us);
+
+/**
+ * @brief モーターを回してタコメーターのパルスを 1 秒数え、回転数を出す (調査用)
+ * @param drive 0 = 内蔵、1 = 外付け
+ * @return 1 秒のパルスの数 (1 回転に 60 パルスなので、そのまま毎分の回転数)
+ */
+int cmd_fdtach(int drive);
+
+/**
+ * @brief ヘッドをトラック 0 まで戻してから、指定のトラックへ動かす (調査用。fdtach でゾーンごとの回転数を測るため)
+ * @param drive 0 = 内蔵、1 = 外付け
+ * @param track トラック (0-79)
+ * @return トラック。失敗したら -1
+ */
+int cmd_fdseek(int drive, int track);
+
+/**
+ * @brief フロッピードライブのレジスター 1 つを読み続け、変わるたびに時刻と値を出す (キーを押すと終わる。調査用)
+ * @param drive 0 = 内蔵、1 = 外付け
+ * @param reg   番号 (0-15)。8 ならディスクの出し入れがわかる
+ * @return 変わった回数
+ */
+int cmd_fdwatch(int drive, int reg);
+
+/**
+ * @brief ディスクを取り出し、出るまで待つ (番地 8 が H になるまで、最大 2 秒)
+ * @param drive 0 = 内蔵、1 = 外付け
+ * @param us    PH3 を H にしておく時間 (マイクロ秒)。0 なら 10
+ * @return 0 = 出た、1 = もともとディスクがない、-1 = 2 秒たっても出ない
+ */
+int cmd_fdeject(int drive, int us);
+
+/**
  * @brief 画面の読み出し・書き込み・ずらしの時間と、文字を流す速さを測る
  * @param lines 流す行数 (0 なら 200)
  * @return 0

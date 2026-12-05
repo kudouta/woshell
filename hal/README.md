@@ -28,6 +28,7 @@ make                # 上の 3 つを作る (ふつうは woshell や vtermlib �
 | `trap.h` | 例外（バスエラーなど）や割り込みボタンのあとで、`trap_catch` を呼んだ場所へ戻るしくみ（setjmp / longjmp と同じ考え方） |
 | `serial.h` | シリアルポート |
 | `rtc.h` | 電池で動く時計（RTC）と PRAM |
+| `floppy.h` | フロッピーのコントローラーと Apple の 3.5 インチドライブ（調査用。状態の読み出しとコマンドだけ） |
 | `cpu.h` | CPU の状態を調べる（調査用）: MMU とキャッシュのレジスタ、変換テーブルのあらまし、1 つのアドレスの変換 |
 
 `memcpy` や `printf` などの C のライブラリーの関数は、機種に依存しないので `../libc` にあります。
@@ -61,6 +62,7 @@ make                # 上の 3 つを作る (ふつうは woshell や vtermlib �
 | `asc.c`、`beep.c` | ASC（Apple Sound Chip）を FIFO モードで使い、垂直同期の割り込みで補充する。ベルの音 |
 | `serial.c` | SCC（Z85C30）のシリアル。受信も送信も割り込みとバッファーで行う |
 | `rtc.c` | 電池で動く時計（秒のカウンター）と PRAM（256 バイト） |
+| `floppy.c` | SWIM を IWM モードにして、ドライブのレジスターの状態を読み、コマンドを送る（出典は Apple の SWIM の資料、NetBSD/mac68k と Linux のドライバー。ファイルの先頭のコメント） |
 | `romicon.c` | ROM の中の起動のアイコンを読む |
 | `ramscan.c` | 物理 RAM がどこにあるかを 1MB ごとに調べる（CPU のトランスペアレント変換の範囲（TT1。MMU の変換を通さずに物理アドレスを見る）を使い、8MB の窓の外も読み書きする。書いた値はすぐ戻す） |
 | `mac.h`、`machine.h` | ローメモリ変数と機種の定数 |

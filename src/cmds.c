@@ -19,6 +19,7 @@
 #include "beep.h"
 #include "cpu.h"
 #include "serial.h"
+#include "floppy.h"
 #include "version.h"                    /* build/version.h (Makefile が VERSION と git から作る) */
 
 extern char _start[], __bss_end[], __stack_top[];     /* stage2.ld */
@@ -43,6 +44,12 @@ static const struct { const char *usage, *text; } help_items[] = {
     { "port 'a' / port 'b'",      "use the modem (a) or printer (b) port" },
     { "baud n",                   "set serial speed (300-57600, 115200, 230400)" },
     { "serout on",                "copy screen output to serial (1) or not (0)" },
+    { "fd [drive]",               "floppy drive registers (0 = internal, 1 = external)" },
+    { "fdcmd drive,reg[,us]",     "send a drive command (2 motor on, 6 off, 7 eject)" },
+    { "fdtach [drive]",           "spin the disk and count tach pulses (rpm)" },
+    { "fdseek drive,track",       "move the head to a track (0-79) via track 0" },
+    { "fdwatch drive,reg",        "show changes of one drive register (key = stop)" },
+    { "fdeject [drive[,us]]",     "eject the disk and wait until it is out (max 2 s)" },
     { "cls",                      "clear screen" },
     { "beep [hz[,ms]]",           "sound a tone (default 880 Hz, 120 ms)" },
     { "mmu [addr]",               "show MMU and cache state, or how addr is translated" },
@@ -306,6 +313,165 @@ int cmd_serout(int on)
 {
     console_serial(on);
     return on;
+}
+
+/* ---- フロッピードライブ (調査用) ---- */
+
+static uint32_t to_ms(uint32_t ticks)
+{
+    return (uint32_t)((uint64_t)ticks * 1000u / TIMER_HZ);
+}
+
+int cmd_fd(int drive)
+{
+    const int switched = floppy_init();
+    printf("controller at 0x%08x (ROM says 0x%08x)%s\n", (unsigned)floppy_base(0), (unsigned)floppy_base(1),
+           switched ? ", switched to IWM mode" : "");
+    floppy_select(drive);
+    floppy_delay_us(100);
+    printf("drive %d (%s), status byte 0x%02x\n", drive, drive ? "external" : "internal",
+           (unsigned)floppy_status());
+    for (int reg = 0; reg < 16; reg++)
+        printf("  %x  %c  %s\n", reg, floppy_sense(reg) ? 'H' : 'L', floppy_reg_name(reg));
+    floppy_deselect();
+    return 0;
+}
+
+int cmd_fdcmd(int drive, int reg, int us)
+{
+    floppy_init();
+    floppy_select(drive);
+    floppy_delay_us(100);
+    floppy_command(reg & 15, us > 0 ? (uint32_t)us : 0);
+    printf("drive %d: command %x (%s)\n", drive, reg & 15, floppy_cmd_name(reg));
+    return 0;
+}
+
+int cmd_fdtach(int drive)
+{
+    floppy_init();
+    floppy_select(drive);
+    floppy_delay_us(100);
+    if (floppy_sense(FLOPPY_REG_DISK_IN))
+        printf("no disk (the motor may not turn)\n");
+    floppy_command(FLOPPY_CMD_MOTOR_ON, 0);
+    floppy_delay_us(1000000);                       /* 回り始めるのを待つ */
+    printf("motor: %s\n", floppy_sense(FLOPPY_REG_MOTOR) ? "off" : "on");
+
+    (void)floppy_sense(FLOPPY_REG_TACH);
+    int last = floppy_sense_now(), pulses = 0;
+    const uint32_t t0 = timer_now();
+    while (timer_now() - t0 < TIMER_HZ) {
+        const int v = floppy_sense_now();
+        if (last && !v)
+            pulses++;                               /* H から L に変わった回数 */
+        last = v;
+    }
+    floppy_command(FLOPPY_CMD_MOTOR_OFF, 0);
+    floppy_deselect();
+    printf("tach: %d pulses/s = %d rpm (60 pulses/rev)\n", pulses, pulses);
+    return pulses;
+}
+
+/* 1 トラック動いて、ステップが終わるのを待つ (最大 30ms)。終わらなければ -1 */
+static int fd_step(void)
+{
+    floppy_command(FLOPPY_CMD_STEP, 0);
+    for (int i = 0; i < 300; i++) {
+        floppy_delay_us(100);
+        if (floppy_sense(FLOPPY_REG_STEPPING))      /* H = ステップが終わった */
+            return 0;
+    }
+    return -1;
+}
+
+int cmd_fdseek(int drive, int track)
+{
+    if (track < 0 || track > 79) {
+        printf("usage: fdseek drive, track (0-79)\n");
+        return -1;
+    }
+    floppy_init();
+    floppy_select(drive);
+    floppy_delay_us(100);
+    /* トラック 0 まで外へ動く */
+    floppy_command(FLOPPY_CMD_DIR_OUT, 0);
+    int n = 0;
+    while (floppy_sense(FLOPPY_REG_TRACK0)) {       /* H = トラック 0 ではない */
+        if (n++ >= 90 || fd_step() < 0) {
+            printf("track 0 not found (%d steps)\n", n);
+            floppy_deselect();
+            return -1;
+        }
+    }
+    /* 内へ track 回動く */
+    floppy_command(FLOPPY_CMD_DIR_IN, 0);
+    for (int i = 0; i < track; i++) {
+        if (fd_step() < 0) {
+            printf("step %d did not finish\n", i + 1);
+            floppy_deselect();
+            return -1;
+        }
+    }
+    printf("drive %d: track %d (%d steps out to track 0 first)\n", drive, track, n);
+    floppy_deselect();
+    return track;
+}
+
+int cmd_fdwatch(int drive, int reg)
+{
+    floppy_init();
+    floppy_select(drive);
+    floppy_delay_us(100);
+    int last = floppy_sense(reg & 15), changes = 0;
+    const uint32_t t0 = timer_now();
+    printf("drive %d reg %x (%s): %c. press a key to stop\n", drive, reg & 15, floppy_reg_name(reg),
+           last ? 'H' : 'L');
+    console_flush();
+    while (keyboard_getc() < 0) {
+        const int v = floppy_sense_now();
+        if (v != last) {
+            changes++;
+            printf("%8u ms: %c\n", (unsigned)(to_ms(timer_now() - t0)), v ? 'H' : 'L');
+            console_flush();
+            last = v;
+        }
+    }
+    floppy_deselect();
+    return changes;
+}
+
+#define FDEJECT_WAIT_MS (2000)      /* 出るのを待つ時間 (Linux のドライバーの待ち時間に合わせた) */
+
+int cmd_fdeject(int drive, int us)
+{
+    floppy_init();
+    floppy_select(drive);
+    floppy_delay_us(100);
+    if (floppy_sense(FLOPPY_REG_DISK_IN)) {         /* H = ディスクなし */
+        printf("drive %d: no disk\n", drive);
+        floppy_deselect();
+        return 1;
+    }
+    floppy_command(FLOPPY_CMD_EJECT, us > 0 ? (uint32_t)us : 0);
+    const uint32_t t0 = timer_now();
+    int out = 0;
+    while (to_ms(timer_now() - t0) < FDEJECT_WAIT_MS) {
+        if (floppy_sense(FLOPPY_REG_DISK_IN)) {
+            out = 1;
+            break;
+        }
+        floppy_delay_us(1000);
+    }
+    const unsigned ms = (unsigned)to_ms(timer_now() - t0);
+    floppy_deselect();
+    if (!out) {
+        printf("drive %d: disk still in after %u ms (try a longer pulse: fdeject %d,500000)\n", drive, ms,
+               drive);
+        return -1;
+    }
+    printf("drive %d: ejected (%u ms)\n", drive, ms);
+    return 0;
 }
 
 /* ---- 画面の速さ ---- */

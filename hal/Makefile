@@ -30,7 +30,7 @@ CFLAGS  := -m68030 -m68881 -O2 -g -std=gnu11 -Wall -Wextra \
 ASFLAGS := -m68030 -g -DLOAD_ADDR=$(LOAD_ADDR)
 
 MACHINE_OBJS := $(addprefix $(B)/$(MACHINE)/,vectors.o trapent.o trap.o platform.o via.o irq.o video.o \
-                adb.o keyboard.o asc.o beep.o romicon.o ramscan.o serial.o rtc.o)
+                adb.o keyboard.o asc.o beep.o romicon.o ramscan.o serial.o rtc.o floppy.o)
 CPU_OBJS     := $(addprefix $(B)/$(CPU)/,mmu.o)
 HEADERS := $(wildcard include/*.h $(M)/*.h $(LIBC)/src/*.h)
 
