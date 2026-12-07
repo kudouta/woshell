@@ -4,7 +4,7 @@
  *
  * ASC: VIA1 + $14000。$000-$3FF に書くと FIFO A, $400-$7FF は FIFO B の
  * 末尾に追加される。FIFO は 1024 サンプル。$804 (状態) を読むと割り込みが下がる。
- * 番地は Apple の資料 (Guide to the Macintosh Family Hardware 2nd ed.) の図 3-6 (p.133) による
+ * アドレスは Apple の資料 (Guide to the Macintosh Family Hardware 2nd ed.) の図 3-6 (p.133) による
  * (Sound = $5001 4000、VIA1 = $5000 0000)。同じ資料の 13 章と表 4-20 にあるのは、RAM が 1KB x 2
  * (または 512 バイト x 4) であること、22.255kHz と 44.1kHz、音量が 0-7、割り込みが VIA2 に入ることまで。
  * レジスタ ($801, $803, $804, $806, $807) の使い方は資料になく、実機で鳴らして確かめた。

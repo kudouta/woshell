@@ -49,7 +49,7 @@ make                # 上の 3 つを作る (ふつうは woshell や vtermlib �
 
 ## SE/30 の実装（`se30/`）
 
-SE/30 のハードの値（番地、ビット、クロック、手順）と、その出典（Apple の資料、回路図、PAL、実機）は [`se30/HARDWARE.md`](se30/HARDWARE.md) にまとめています。
+SE/30 のハードの値（アドレス、ビット、クロック、手順）と、その出典（Apple の資料、回路図、PAL、実機）は [`se30/HARDWARE.md`](se30/HARDWARE.md) にまとめています。
 
 | ファイル | 内容 |
 |---|---|
