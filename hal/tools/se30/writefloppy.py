@@ -96,7 +96,7 @@ def verify(h, image):
         if not k32.ReadFile(h, buf, TRACK, ctypes.byref(n), None) or n.value != TRACK:
             fail(f"読み込みに失敗しました (先頭から {off} バイト目)")
         if buf.raw != image[off:off + TRACK]:
-            fail(f"ディスクの内容がイメージと違います (先頭から {off} バイト目のトラック)", with_error=False)
+            fail(f"ディスクの内容がイメージと違います (先頭から {off} バイト目から始まるトラック)", with_error=False)
         print(f"\r照合 {(off + TRACK) * 100 // IMAGE_SIZE:3d}%", end="", flush=True)
     print()
 
@@ -108,7 +108,7 @@ def run(path, letter, verify_only, ask):
     if letter not in ("A", "B"):
         fail("使えるのは A: か B: のフロッピードライブだけです", False)
     if k32.GetDriveTypeW(letter + ":\\") != DRIVE_REMOVABLE:
-        fail(f"{letter}: は取り外しのできるドライブではありません (フロッピードライブがつながっていますか?)", False)
+        fail(f"{letter}: はリムーバブルドライブではありません (フロッピードライブがつながっていますか?)", False)
 
     access = GENERIC_READ if verify_only else GENERIC_READ | GENERIC_WRITE
     h = k32.CreateFileW("\\\\.\\" + letter + ":", access, FILE_SHARE_READ | FILE_SHARE_WRITE, None,
@@ -136,7 +136,7 @@ def run(path, letter, verify_only, ask):
                 fail("中止しました", False)
 
         if not ioctl(h, FSCTL_LOCK_VOLUME):
-            fail(f"{letter}: をほかのプログラムから切り離せません (エクスプローラーなどで開いていないかを確認してください)")
+            fail(f"{letter}: をロックできません (ほかのプログラムが使っています。エクスプローラーなどで開いていないかを確認してください)")
         ioctl(h, FSCTL_DISMOUNT_VOLUME)    # Windows が覚えているファイルシステムの情報を捨てる
 
         n = wintypes.DWORD()

@@ -96,7 +96,7 @@ static uint8_t rd_ctrl(int ch, int reg)
 static void wr(int reg, uint8_t v) { wr_ctrl(ctrl, reg, v); }
 static uint8_t rd(int reg) { return rd_ctrl(ctrl, reg); }
 
-/* 送信バッファが空いていて送るものがあれば 1 バイト送る (割り込みをマスクして呼ぶ) */
+/* 送信バッファが空いていて送るものがあれば 1 バイト送る (割り込みをマスクした状態で呼ぶ) */
 static void tx_kick(void)
 {
     if (tx_head == tx_tail || !(rd(0) & RR0_TX_EMPTY))

@@ -47,7 +47,7 @@ void vt_puts(const char *s);
 
 /**
  * @brief '\\n' を "\\r\\n" に直して出すかどうか (Unix の端末の onlcr と同じ)
- * @param on 1 = 直す (最初の設定)、0 = '\\n' は改行だけ
+ * @param on 1 = 直す (初期設定)、0 = '\\n' は改行だけ
  */
 void vt_set_onlcr(int on);
 

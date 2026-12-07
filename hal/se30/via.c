@@ -52,7 +52,8 @@ void via_init(void)
     via_w(via_1, VIA_IFR, 0x7F);
     via_w(via_2, VIA_IFR, 0x7F);
 
-    /* VIA1 タイマー 2 を単発モードで回し続ける (0 を過ぎても減り続けるので、32 ビットのタイマーの元にできる) */
+    /* VIA1 タイマー 2 を単発モードで使う (割り込みは 1 回だけだが、カウンターは 0 を過ぎても減り続けるので、
+       32 ビットのタイマーの元にできる) */
     via_w(via_1, VIA_ACR, via_r(via_1, VIA_ACR) & ~0x20);
     via_w(via_1, VIA_T2CL, 0xFF);
     via_w(via_1, VIA_T2CH, 0xFF);

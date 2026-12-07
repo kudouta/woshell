@@ -376,7 +376,7 @@ int cmd_fdtach(int drive)
 /* ステップの時間の記録 (実機で、ステップ中の表示が出るまでの時間を調べるため) */
 struct fd_step_stats {
     int steps;          /* 送ったステップの数 */
-    int no_busy;        /* 「ステップ中」(番地 1 が L) が一度も見えなかった回数 */
+    int no_busy;        /* 「ステップ中」(レジスター 1 が L) が一度も見えなかった回数 */
     uint32_t busy_max;  /* コマンドから L が見えるまでの最長 (タイマーの刻み) */
     uint32_t done_max;  /* コマンドから H に戻るまでの最長 (タイマーの刻み) */
 };
@@ -388,11 +388,11 @@ static uint32_t to_us(uint32_t ticks)
 
 #define FD_STEP_BUSY_US (2000)      /* 「ステップ中」が出るのを待つ時間 */
 #define FD_STEP_DONE_MS (30)        /* ステップが終わるのを待つ時間 */
-#define FD_STEP_EXTRA_US (12000)    /* 「ステップ中」が見えないとき足して待つ時間の既定値 (実機の SuperDrive で、モーターを回した後でも足りた値。5000 では足りないことがあった。2026-12-06) */
+#define FD_STEP_EXTRA_US (12000)    /* 「ステップ中」が見えないとき追加で待つ時間の既定値 (実機の SuperDrive で足りた値。5000 では足りないことがあった) */
 
 /*
- * 1 トラック動いて、ステップが終わるのを待つ。終わらなければ -1。
- * 番地 1 が L (ステップ中) になるのを最大 2ms 待ち、それから H に戻るのを待つ。
+ * ヘッドを 1 トラック動かし、ステップが終わるのを待つ。終わらなければ -1。
+ * レジスター 1 が L (ステップ中) になるのを最大 2ms 待ち、それから H に戻るのを待つ。
  * L が見えないときは 2ms 待ち、さらに step_us マイクロ秒待ってから終わったとみなす。
  */
 static int fd_step(struct fd_step_stats *st, uint32_t step_us)
@@ -454,7 +454,7 @@ int cmd_fdseek(int drive, int track, int step_us)
     int n = 0;
     while (floppy_sense(FLOPPY_REG_TRACK0)) {       /* H = トラック 0 ではない */
         if (n++ >= 90 || fd_step(&st, (uint32_t)step_us) < 0) {
-            /* ステップが遅れて動いているかもしれないので、番地 A を最大 3 秒見る */
+            /* ステップの実行が遅れているかもしれないので、レジスター A を最大 3 秒見る */
             (void)floppy_sense(FLOPPY_REG_TRACK0);
             const uint32_t t0 = timer_now();
             int l = 0;
@@ -513,7 +513,7 @@ int cmd_fdwatch(int drive, int reg)
     return changes;
 }
 
-#define FDEJECT_WAIT_MS (2000)      /* 出るのを待つ時間 (Linux のドライバーの待ち時間に合わせた) */
+#define FDEJECT_WAIT_MS (2000)      /* 出るのを待つ時間 (Linux の drivers/block/swim.c の swim_eject の待ち時間に合わせた) */
 
 int cmd_fdeject(int drive, int us)
 {

@@ -22,12 +22,12 @@
 #define FLOPPY_REG_DISK_IN   (0x8)
 /** 状態: トラック 0 にいる (L = はい) */
 #define FLOPPY_REG_TRACK0    (0xA)
-/** 状態: タコメーター (1 回転に 60 パルス) */
+/** 状態: タコメーター (1 回転に 60 パルス。L と H をくり返す) */
 #define FLOPPY_REG_TACH      (0xB)
 
 /** コマンド: ヘッドを動かす向きを内 (トラック番号が増える向き) にする */
 #define FLOPPY_CMD_DIR_IN    (0x0)
-/** コマンド: 1 トラック動く */
+/** コマンド: ヘッドを 1 トラック動かす */
 #define FLOPPY_CMD_STEP      (0x1)
 /** コマンド: ヘッドを動かす向きを外 (トラック番号が減る向き) にする */
 #define FLOPPY_CMD_DIR_OUT   (0x4)
@@ -42,7 +42,7 @@
  * @brief コントローラーを使えるようにする
  *
  * 状態を読めるモード (SE/30 では SWIM の IWM モード) にする。
- * 先に呼んでおけば、何度呼んでもよい。
+ * ほかの floppy_ の関数より先に呼ぶ。何度呼んでもよい。
  * @return 0 = もとから使えるモードだった、1 = モードを切り替えた
  */
 int floppy_init(void);
@@ -106,7 +106,7 @@ const char *floppy_reg_name(int reg);
 const char *floppy_cmd_name(int reg);
 
 /**
- * @brief 待つ
+ * @brief 決めたマイクロ秒だけ待つ
  * @param us マイクロ秒 (5000000 まで)
  */
 void floppy_delay_us(uint32_t us);

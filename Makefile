@@ -5,7 +5,7 @@
 #   vtermlib/  VT102 相当の端末 (機種に依存しない)                         → vtermlib/build/libvterm.a
 #   src/       シェル                                                      → build/woshell1440.img (1.44MB のフロッピー)
 #   MACHINE=se30  機種 (hal/<機種>)。今は se30 だけ
-#   FONT=...      端末の文字 (vtermlib/assets/font/ の書き方)。vtermlib のフォルダーからの相対パスで書く
+#   FONT=...      端末のフォントのファイル (形式は vtermlib/assets/font/ のファイルを参照)。vtermlib のフォルダーからの相対パスで書く
 #   make test     端末の中身を PC で確認する
 
 MACHINE ?= se30
@@ -18,7 +18,7 @@ NM      := $(CROSS)nm
 
 LOAD_ADDR ?= 0x00080000
 
-# バージョン (VERSION ファイル) と、git describe の結果 (git がなければ空。タグと同じなら省く)
+# バージョン (VERSION ファイル) と、git describe の結果 (git がなければ空。結果がタグの名前だけなら省く)
 VERSION  := $(shell cat VERSION)
 GIT_DESC := $(filter-out v$(VERSION),$(shell git describe --tags --always --dirty 2>/dev/null))
 
@@ -28,7 +28,7 @@ LIBC := libc
 B    := build
 
 # -g: ELF (build/stage2.elf) に行番号や型の情報を付ける (gdb, addr2line, objdump -S 用)。
-#     フロッピーに書く stage2.bin は objcopy で読み込む中身だけを取り出すので変わらない
+#     フロッピーに書く stage2.bin は objcopy で読み込む中身だけを取り出すので、-g を付けても変わらない
 CFLAGS  := -m68030 -m68881 -O2 -g -std=gnu11 -Wall -Wextra \
            -ffreestanding -fno-pic -fno-pie \
            -fomit-frame-pointer -fno-asynchronous-unwind-tables \
@@ -77,7 +77,7 @@ $(B)/obj/cmds.o: $(B)/version.h
 # ---- シンボルテーブル (関数や変数を名前で呼ぶため) ----
 # シンボルテーブルを入れると大きさが変わってアドレスがずれるので、3 回リンクする:
 #   1. 空のシンボルテーブルでリンクし、シンボルの名前を集める
-#   2. 1 の名前でシンボルテーブルを作ってリンクする (その大きさは最終と同じになる。アドレスはまだ 1 のもの)
+#   2. 1 の名前でシンボルテーブルを作ってリンクする (その大きさは 3 回目と同じになる。アドレスはまだ 1 回目のもの)
 #   3. 2 のアドレスでシンボルテーブルを作ってリンクする。2 と 3 のアドレスが同じことを確認する
 # crt0.o (エントリーポイント) を先頭に置き、ライブラリーは最後に並べる (libvterm は lib$(MACHINE) を、どれも libc を使う)
 LINK = $(CC) $(LDFLAGS) -T $(LD_SCRIPT) -o $@ $(CRT0) $(OBJS) $(filter $(B)/sym/%.o,$^) $(LIBS)

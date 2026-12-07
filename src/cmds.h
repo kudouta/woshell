@@ -160,7 +160,7 @@ int cmd_serout(int on);
 int cmd_fd(int drive);
 
 /**
- * @brief フロッピードライブにコマンドを送る (調査用。2 = モーター、6 = 止める、7 = 取り出す など)
+ * @brief フロッピードライブにコマンドを送る (調査用。2 = モーターを回す、6 = 止める、7 = 取り出す など)
  * @param drive 0 = 内蔵、1 = 外付け
  * @param reg   コマンドの番号 (0-15)
  * @param us    PH3 を H にしておく時間 (マイクロ秒)。0 なら 10
@@ -179,7 +179,7 @@ int cmd_fdtach(int drive);
  * @brief ヘッドをトラック 0 まで戻してから、指定のトラックへ動かす (調査用。fdtach でゾーンごとの回転数を測るため)
  * @param drive 0 = 内蔵、1 = 外付け
  * @param track トラック (0-79)
- * @param step_us ドライブが「ステップ中」を出さないとき、1 ステップごとに足して待つ時間 (マイクロ秒。0 で既定の 12000。実機の SuperDrive は「ステップ中」を出さず、モーターを回した後は 5000 では足りなかった)
+ * @param step_us ドライブが「ステップ中」を出さないとき、1 ステップごとに追加で待つ時間 (マイクロ秒。0 で既定の 12000)
  * @return トラック。失敗したら -1
  */
 int cmd_fdseek(int drive, int track, int step_us);
@@ -193,7 +193,7 @@ int cmd_fdseek(int drive, int track, int step_us);
 int cmd_fdwatch(int drive, int reg);
 
 /**
- * @brief ディスクを取り出し、出るまで待つ (番地 8 が H になるまで、最大 2 秒)
+ * @brief ディスクを取り出し、出るまで待つ (レジスター 8 が H になるまで、最大 2 秒)
  * @param drive 0 = 内蔵、1 = 外付け
  * @param us    PH3 を H にしておく時間 (マイクロ秒)。0 なら 10
  * @return 0 = 出た、1 = もともとディスクがない、-1 = 2 秒たっても出ない

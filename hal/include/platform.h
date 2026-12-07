@@ -73,7 +73,7 @@ void platform_nmi_stats(uint32_t *presses, uint32_t *last_n, uint32_t *last_us);
  *
  * 絵はプログラムに入れず、動いている本体の ROM から読む。
  * @param[out] bits 32 x 32 の絵 (1 行 1 語、最上位ビットが左端、1 = 黒)
- * @return 読めたら 1。この機種・ROM のバージョンでは場所がわからなければ 0
+ * @return 読めたら 1。この機種や ROM のバージョンで場所がわからないときは 0
  */
 int platform_startup_icon(uint32_t bits[32]);
 

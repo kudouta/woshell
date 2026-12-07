@@ -8,7 +8,7 @@
  *     ISM モードのレジスターと、ISM から IWM への戻し方はこれによる。
  *     ソニーのドライブの機種では、SENSE の入力は RDDATA につないであり、ドライブの状態を読める。
  *   - アドレス: ローメモリ変数 IWM ($01E0)。NetBSD/mac68k (iwm_fd.c) は SE/30 の仲間 (Mac II の分類) を
- *     I/O の先頭 $50F00000 + $16000 としている。両方を出して実機で確かめる
+ *     I/O の先頭 $50F00000 + $16000 としている。実機では、ローメモリ変数の値もこれと同じだった (2026-12-05)
  *   - ドライブのレジスターの番号と意味: NetBSD/mac68k (iwmreg.h。Inside Macintosh III-34〜44 による) と
  *     Linux (drivers/block/swim.c) の表が一致したもの。番号 5 と D は Linux だけ (SuperDrive 用)
  *
