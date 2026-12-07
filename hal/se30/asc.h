@@ -6,7 +6,8 @@
  * 登録された関数 (asc_render_fn) にサンプルを作ってもらう。何を鳴らすかには関係しない。
  *
  * サンプルは符号なし 8 ビット ($80 が無音)、約 22,254Hz (15.6672MHz / 704)、モノラル
- * (FIFO A と B に同じ値を書く)。
+ * (FIFO A と B に同じ値を書く。ROM が残す $802 = $80 はモノラルで、鳴るのは A を左右に出したもの。
+ * B は読み出されないので満杯になり、書いた分は捨てられる。実機で確かめた)。
  */
 #ifndef SE30_ASC_H
 #define SE30_ASC_H
@@ -26,7 +27,7 @@ typedef void (*asc_render_fn)(volatile uint8_t *fa, volatile uint8_t *fb, uint32
  *
  * via_init の後で呼ぶ。補充は asc_poll (垂直同期の割り込みなどから) で行う。
  * @param render サンプルを作る関数
- * @param volume スピーカーへの音量 (0-7)
+ * @param volume 音量 (0-7。スピーカーとライン出力の両方。ライン出力は 0 でも無音にならない)
  */
 void asc_init(asc_render_fn render, int volume);
 
