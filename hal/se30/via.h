@@ -2,10 +2,12 @@
  * @file via.h
  * @brief SE/30 の VIA (6522) とタイマー (SE/30 の中だけで使う)
  *
- * VIA1 のアドレスはローメモリ変数 VIA ($01D4) から取る (実機で $50F00000)。VIA2 は VIA1 の $2000 先。
- * レジスタは $200 おき。Apple の資料 (Guide to the Macintosh Family Hardware 2nd ed. の 4 章) には
- * レジスタの名前しかないので、VIA2 の位置とレジスタの間隔は実機で確かめた。
- * VIA のクロックは C7M/10 = 783.36kHz (1 カウント 約 1.277us)。
+ * VIA1 のアドレスはローメモリ変数 VIA ($01D4) から取る (実機で $50F00000)。VIA2 は VIA1 の $2000 先
+ * (Guide to the Macintosh Family Hardware 2nd ed. の図 3-6 (p.133) で VIA1 = $5000 0000, VIA2 = $5000 2000。
+ * ROM が使う $50F0 0000 からの範囲は、同じ図で $5000 0000-$5001 FFFF がくり返して見えるところ)。
+ * レジスタは $200 おき (資料の表 4-1 には名前しかない。SE/30 の回路図
+ * https://github.com/CayMac-Team/Schematics の VIA のページで、RS0-RS3 が A9-A12 につながっている)。
+ * VIA のクロックは 783.36kHz (資料の 3・4 章。GLUE が作る E クロック。15.6672MHz / 20、1 カウント 約 1.277us)。
  */
 #ifndef SE30_VIA_H
 #define SE30_VIA_H
