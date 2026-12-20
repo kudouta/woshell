@@ -115,6 +115,7 @@ mame macse30 -printer null_modem -bitb1 socket.127.0.0.1:2333 -modem null_modem 
 | 割り込みボタン | `delay`、`wo` の途中で押すとプロンプトに戻る。1 回の押下で約 12,000 回入る NMI（約 13µs ごと）を 1 回と数える |
 | `reboot` | ROM から起動し直す |
 | フロッピー（`fd`、`fdcmd`、`fdseek`、`fdtach`、`fdwatch`、`fdeject`） | 2026-12-05〜06、`v0.2.0` のもとになったコミットのビルドで、内蔵の SuperDrive に 2HD と 2DD のディスクを入れて確認。レジスターの読み出し、取り出し、ゾーンごとの回転数、ヘッドの移動が動く。くわしい結果は `src/README.md` の「確認したこと」 |
+| ADB とマウス（`adb`、`adbscan`、`adbtalk`、`adblisten`、`adbwatch`、`mouse`） | 2026-12-20、`v0.3.0` のもとになったコミットのビルドで、Apple のキーボードとマウスをつないで確認。キーボード（番地 2）とマウス（番地 3）が見つかり（handler はどちらも $02）、マウスの動き（右と下が正）とボタン、Talk、Listen（マウスの番地を 3 と 5 の間で移す）が動く。くわしい結果は `src/README.md` の「確認したこと」と `hal/se30/HARDWARE.md` の「ADB」 |
 
 **まだ確認していないこと、うまく動かないこと**
 
