@@ -23,6 +23,8 @@ make                # 上の 3 つを作る (ふつうは woshell や vtermlib �
 | `platform.h` | 初期化、起動し直し、RAM の大きさ、割り込みの記録、割り込みボタンの記録、ROM の起動のアイコン、物理 RAM を探す（調査用） |
 | `video.h` | 画面（1 ドット 1 ビット、32 ビットの語の並び）への書き込み、ずらし、垂直同期を待つ |
 | `keyboard.h` | キーボード（文字は ASCII、矢印などは `KEYBOARD_` の値、テンキーは `KEYBOARD_KP` 付き） |
+| `mouse.h` | マウス（動きを足し合わせた位置とボタン） |
+| `adb.h` | ADB のバス（機器の一覧、Talk / Listen などのコマンド、番地ごとに R0 を受け取る関数）。キーボードとマウス以外の機器も、番地を指定して扱える |
 | `timer.h` | 増えていく 32 ビットのタイマー（1 秒に `TIMER_HZ`） |
 | `beep.h` | 短い音 |
 | `trap.h` | 例外（バスエラーなど）や割り込みボタンのあとで、`trap_catch` を呼んだ場所へ戻るしくみ（setjmp / longjmp と同じ考え方） |
@@ -41,7 +43,7 @@ make                # 上の 3 つを作る (ふつうは woshell や vtermlib �
 - `hal/build/crt0.o` を先頭に置き、`hal/se30/stage2.ld` でリンクします。`-L hal/build` を付け、ライブラリーは `-lse30 libc/build/libc.a -lgcc` の順に並べます（端末も使うなら `-lvterm -lse30 libc/build/libc.a -lgcc`）。hal の中でも `memcpy` を使うので、`libc` が要ります。
 - リンクのときに `-Wl,--defsym=LOAD_ADDR=0x80000` を渡します（`stage2.ld` が使います）。
 - `trap_fatal`（`trap.h`。戻り先を決めていないときに例外が起きたら呼ばれます）を用意します。
-- 呼ぶ順: `platform_init()` → `keyboard_init()` → `beep_init()` →（シリアルを使うなら）`serial_init()`
+- 呼ぶ順: `platform_init()` → `keyboard_init()` → `beep_init()` →（シリアルを使うなら）`serial_init()`。マウスを使うなら、`platform_init()` の後に `mouse_init()` を呼びます
 - コンパイルの設定（`-m68030 -m68881 -O2 -ffreestanding` など）は `Makefile` と合わせます。
 - プログラムの大きさには上限があります（下の「読み込める大きさ」）。
 
@@ -60,7 +62,9 @@ SE/30 のハードの値（アドレス、ビット、クロック、手順）�
 | `irq.c`、`irq.h`、`vectors.S` | 割り込みのエントリーと処理、割り込みの記録 |
 | `trap.c`、`trapent.S` | 例外のエントリー、レジスタの保存と戻り、割り込みボタンで続けて入る NMI を 1 回の押下にまとめる処理 |
 | `video.c` | 内蔵ディスプレイ（512 x 342、1bpp） |
-| `adb.c`、`keyboard.c` | ADB キーボードの読み取りと、キーコードから文字への変換（US 配列、キーの繰り返し） |
+| `adb.c`、`adb_hw.h` | ADB のバス。機器を探し、見つけた機器に順に問い合わせ、受け取った R0 を番地ごとの関数に渡す。`adb_command` のコマンドは問い合わせの合間に送る |
+| `keyboard.c` | ADB キーボード（番地 2）のキーコードから文字への変換（US 配列、キーの繰り返し） |
+| `mouse.c` | ADB マウス（番地 3）の動きとボタン |
 | `asc.c`、`beep.c` | ASC（Apple Sound Chip）を FIFO モードで使い、垂直同期の割り込みで補充する。ベルの音 |
 | `serial.c` | SCC（Z85C30）のシリアル。受信も送信も割り込みとバッファーで行う |
 | `rtc.c` | 電池で動く時計（秒のカウンター）と PRAM（256 バイト） |

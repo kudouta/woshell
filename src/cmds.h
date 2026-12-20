@@ -201,6 +201,49 @@ int cmd_fdwatch(int drive, int reg);
 int cmd_fdeject(int drive, int us);
 
 /**
+ * @brief ADB の機器の一覧 (番地、種類、R3、受け取った R0 の数と最後の値) と、バスの回数を出す
+ * @return 見つかった機器の数
+ */
+int cmd_adb(void);
+
+/**
+ * @brief ADB の機器を探し直し (番地 1-15 に Talk R3)、一覧を出す
+ * @return 見つかった機器の数
+ */
+int cmd_adbscan(void);
+
+/**
+ * @brief ADB の Talk を送り、応答を出す
+ * @param addr 番地 (1-15)
+ * @param reg  レジスター (0-3)
+ * @return 受け取ったバイト数。応答なしは -1、時間切れは -2
+ */
+int cmd_adbtalk(int addr, int reg);
+
+/**
+ * @brief ADB の Listen を送る (機器のレジスターに書く)
+ * @param addr 番地 (1-15)
+ * @param reg  レジスター (0-3)
+ * @param n    送るバイト数 (0-7)
+ * @param b0   1 バイト目 (b1-b6 も同じ)
+ * @return 0。時間切れは -2、n が範囲外なら -1
+ */
+int cmd_adblisten(int addr, int reg, int n, int b0, int b1, int b2, int b3, int b4, int b5, int b6);
+
+/**
+ * @brief 1 つの機器から R0 を受け取るたびに出す (キーで終わり)
+ * @param addr 番地 (1-15)
+ * @return 受け取った回数
+ */
+int cmd_adbwatch(int addr);
+
+/**
+ * @brief マウスの動き (コマンドを始めてからの合計) とボタンを出し続ける (キーで終わり)
+ * @return マウスから受け取った報告の数
+ */
+int cmd_mouse(void);
+
+/**
  * @brief 画面の読み出し・書き込み・ずらしの時間と、文字を流す速さを測る
  * @param lines 流す行数 (0 なら 200)
  * @return 0

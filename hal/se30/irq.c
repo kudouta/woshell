@@ -33,7 +33,7 @@
 #include "trap.h"
 #include "mac.h"
 #include "via.h"
-#include "adb.h"
+#include "adb_hw.h"
 #include "beep.h"
 
 volatile uint32_t irq_vsync_count;

@@ -2,13 +2,15 @@
  * @file keyboard.c
  * @brief ADB のキーコードを文字にする (keyboard.h)。US 配列
  *
- * ADB のキーボードは、押したときと離したときにキーコード (7 ビット) を送ってくる (adb.c)。
+ * ADB のキーボード (番地 2) は、押したときと離したときにキーコード (7 ビット。ビット 7 = 1 なら離した) を
+ * R0 に入れて送ってくる。1 回の R0 は 2 バイトで、キー 2 つ分 (使わない方は $FF)。
+ * adb.c が問い合わせて受け取った R0 を、割り込みの中で on_r0 に渡してくる。それを待ち行列に積む。
  * Caps Lock は機械的に固定されるキーで、固定したときに「押した」、外したときに「離した」が来る。
  * キーの繰り返しは ADB のキーボードにはないので、ここでタイマーを見て作る。
  */
 #include "keyboard.h"
 #include "timer.h"
-#include "adb.h"
+#include "adb_hw.h"
 
 /* ADB のキーコード -> 文字 (Shift なし / あり)。0 = 文字にならないキー */
 static const char plain[0x80] = {
@@ -89,8 +91,39 @@ static int shift, control, caps;
 static int held = -1;                   /* 押し続けているキー (繰り返す) */
 static uint32_t held_next;              /* 次に繰り返す時刻 */
 
+/* キーのイベントの待ち行列 (積むのは割り込み, 取り出すのはメインの処理) */
+#define KEY_UP_FLAG (0x80)              /* ビット 7: 1 = 離した, 0 = 押した */
+#define EVQ_SIZE    (32u)
+static volatile uint8_t evq[EVQ_SIZE];
+static volatile uint32_t evq_head, evq_tail;
+
+/* R0 を受け取った (割り込みの中) */
+static void on_r0(int addr, const uint8_t *data, int len)
+{
+    (void)addr;
+    for (int i = 0; i < len && i < 2; i++) {
+        if (data[i] == 0xFF)                /* キーなし */
+            continue;
+        const uint32_t next = (evq_head + 1) % EVQ_SIZE;
+        if (next == evq_tail)
+            return;
+        evq[evq_head] = data[i];
+        evq_head = next;
+    }
+}
+
+static int get_event(void)
+{
+    if (evq_tail == evq_head)
+        return -1;
+    const int v = evq[evq_tail];
+    evq_tail = (evq_tail + 1) % EVQ_SIZE;
+    return v;
+}
+
 void keyboard_init(void)
 {
+    adb_set_handler(ADB_ADDR_KEYBOARD, on_r0);
     adb_start();
 }
 
@@ -121,8 +154,8 @@ static int translate(int code)
 int keyboard_getc(void)
 {
     adb_watchdog();
-    for (int ev; (ev = adb_get_event()) >= 0; ) {
-        const int code = ev & 0x7F, up = ev & ADB_KEY_UP_FLAG;
+    for (int ev; (ev = get_event()) >= 0; ) {
+        const int code = ev & 0x7F, up = ev & KEY_UP_FLAG;
         switch (code) {
         case K_SHIFT: case K_RSHIFT:
             shift = !up;

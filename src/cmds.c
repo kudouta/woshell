@@ -20,6 +20,8 @@
 #include "cpu.h"
 #include "serial.h"
 #include "floppy.h"
+#include "adb.h"
+#include "mouse.h"
 #include "version.h"                    /* build/version.h (Makefile が VERSION と git から作る) */
 
 extern char _start[], __bss_end[], __stack_top[];     /* stage2.ld */
@@ -50,6 +52,12 @@ static const struct { const char *usage, *text; } help_items[] = {
     { "fdseek drive,track[,us]",  "move the head to a track (0-79) via track 0 (us: extra wait per step)" },
     { "fdwatch drive,reg",        "show changes of one drive register (key = stop)" },
     { "fdeject [drive[,us]]",     "eject the disk and wait until it is out (max 2 s)" },
+    { "adb",                      "ADB devices, their last R0 data and bus counts" },
+    { "adbscan",                  "look for ADB devices again (Talk R3 to 1-15)" },
+    { "adbtalk addr,reg",         "send Talk and show the reply" },
+    { "adblisten addr,reg,n,b..", "send Listen with n bytes (0-7)" },
+    { "adbwatch addr",            "show R0 data from one device as it arrives (key = stop)" },
+    { "mouse",                    "show mouse movement and buttons (key = stop)" },
     { "cls",                      "clear screen" },
     { "beep [hz[,ms]]",           "sound a tone (default 880 Hz, 120 ms)" },
     { "mmu [addr]",               "show MMU and cache state, or how addr is translated" },
@@ -544,6 +552,142 @@ int cmd_fdeject(int drive, int us)
     }
     printf("drive %d: ejected (%u ms)\n", drive, ms);
     return 0;
+}
+
+/* ---- ADB (調査用) ---- */
+
+/* 初めから決まっている番地の、機器の種類の名前 */
+static const char *adb_kind(int addr)
+{
+    switch (addr) {
+    case ADB_ADDR_KEYBOARD: return "keyboard";
+    case ADB_ADDR_MOUSE:    return "mouse";
+    case ADB_ADDR_TABLET:   return "tablet";
+    default:                return "other";
+    }
+}
+
+static void adb_print_bytes(const uint8_t *p, int n)
+{
+    for (int i = 0; i < n; i++)
+        printf(" %02x", p[i]);
+}
+
+int cmd_adb(void)
+{
+    adb_start();
+    int found = 0;
+    printf("addr  kind      R3     handler  R0 count  last R0\n");
+    for (int a = 1; a < ADB_ADDRS; a++) {
+        const struct adb_device *d = adb_device(a);
+        if (!d->present && !d->r0_count)
+            continue;
+        found += d->present;
+        printf("%3d   %-8s  ", a, adb_kind(a));
+        if (d->present)
+            printf("%02x %02x  $%02x    ", d->r3[0], d->r3[1], d->handler);
+        else
+            printf("(none)            ");
+        printf("%8u ", (unsigned)d->r0_count);
+        adb_print_bytes(d->r0, d->r0_len);
+        printf("\n");
+    }
+    struct adb_stats st;
+    adb_get_stats(&st);
+    printf("polling address %d. commands %u, no reply %u, service requests %u,\n",
+           adb_poll_addr(), (unsigned)st.commands, (unsigned)st.no_reply, (unsigned)st.srq);
+    printf("autopoll data %u, restarts %u\n", (unsigned)st.autopoll, (unsigned)st.restarts);
+    return found;
+}
+
+int cmd_adbscan(void)
+{
+    adb_start();
+    const int n = adb_scan();
+    cmd_adb();
+    return n;
+}
+
+/* adb_command の結果を出す */
+static int adb_print_result(int r, const uint8_t *in)
+{
+    if (r == ADB_NO_REPLY)
+        printf("no reply\n");
+    else if (r == ADB_TIMEOUT)
+        printf("timeout\n");
+    else {
+        printf("%d bytes:", r);
+        adb_print_bytes(in, r);
+        printf("\n");
+    }
+    return r;
+}
+
+int cmd_adbtalk(int addr, int reg)
+{
+    adb_start();
+    uint8_t in[ADB_REG_MAX];
+    return adb_print_result(adb_command(ADB_TALK(addr & 15, reg), 0, 0, in), in);
+}
+
+int cmd_adblisten(int addr, int reg, int n, int b0, int b1, int b2, int b3, int b4, int b5, int b6)
+{
+    adb_start();
+    const uint8_t out[7] = { (uint8_t)b0, (uint8_t)b1, (uint8_t)b2, (uint8_t)b3, (uint8_t)b4, (uint8_t)b5,
+                             (uint8_t)b6 };
+    if (n < 0 || n > 7) {
+        printf("usage: adblisten addr, reg, n, byte, ...  (n = 0-7)\n");
+        return -1;
+    }
+    const int r = adb_command(ADB_LISTEN(addr & 15, reg), out, n, 0);
+    if (r == ADB_TIMEOUT)
+        printf("timeout\n");
+    return r;
+}
+
+int cmd_adbwatch(int addr)
+{
+    adb_start();
+    const struct adb_device *d = adb_device(addr & 15);
+    uint32_t last = d->r0_count, n = 0;
+    const uint32_t t0 = timer_now();
+    printf("address %d (%s): R0 as it arrives. press a key to stop\n", addr & 15, adb_kind(addr & 15));
+    console_flush();
+    while (keyboard_getc() < 0) {
+        if (d->r0_count != last) {
+            last = d->r0_count;
+            n++;
+            printf("%8u ms:", (unsigned)to_ms(timer_now() - t0));
+            adb_print_bytes(d->r0, d->r0_len);
+            printf("\n");
+            console_flush();
+        }
+    }
+    return (int)n;
+}
+
+int cmd_mouse(void)
+{
+    mouse_init();
+    if (!mouse_present())
+        printf("no mouse answered at address %d (watching anyway)\n", ADB_ADDR_MOUSE);
+    printf("move the mouse and press its button. press a key to stop\n");
+    struct mouse_state m;
+    mouse_get(&m);
+    const int32_t x0 = m.x, y0 = m.y;
+    uint32_t last = m.reports - 1;      /* 最初の 1 回は必ず出す */
+    while (keyboard_getc() < 0) {
+        mouse_get(&m);
+        if (m.reports != last) {
+            last = m.reports;
+            printf("\rx %6d  y %6d  button %c%c  reports %u\033[K", (int)(m.x - x0), (int)(m.y - y0),
+                   m.buttons & MOUSE_BUTTON_1 ? '1' : '-', m.buttons & MOUSE_BUTTON_2 ? '2' : '-',
+                   (unsigned)m.reports);
+            console_flush();
+        }
+    }
+    printf("\n");
+    return (int)m.reports;
 }
 
 /* ---- 画面の速さ ---- */

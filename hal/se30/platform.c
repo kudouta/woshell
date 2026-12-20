@@ -8,7 +8,7 @@
 #include "mac.h"
 #include "via.h"
 #include "irq.h"
-#include "adb.h"
+#include "adb_hw.h"
 
 void platform_init(void)
 {
