@@ -160,6 +160,8 @@ int main(void)
     CHECK_STR(replies(), "\033[?6c");
     feed("\033[5n");
     CHECK_STR(replies(), "\033[0n");
+    feed("\033[x\033[1x");                                    /* DECREQTPARM */
+    CHECK_STR(replies(), "\033[2;1;1;128;128;1;0x\033[3;1;1;128;128;1;0x");
     feed("\033[3;7H\033[6n");
     CHECK_STR(replies(), "\033[3;7R");
     feed("\033[5;10r\033[?6h\033[1;1H\033[6n");

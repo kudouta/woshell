@@ -155,7 +155,7 @@ int c = vt_getc_wait();                 /* キー。矢印は ESC [ A などの�
 | CSI s / u | SCOSC / SCORC | ESC 7 / ESC 8 と同じ |
 | CSI n SP q | DECSCUSR | カーソルの形（0 / 1 点滅ブロック、2 ブロック、3 / 4 下線、5 / 6 縦線） |
 | CSI ! p | DECSTR | モードを最初の状態へ（画面はそのまま） |
-| CSI x | DECREQTPARM | 端末の設定を返す |
+| CSI x | DECREQTPARM | ESC [ 2 ; 1 ; 1 ; 128 ; 128 ; 1 ; 0 x（`CSI 1 x` には、先頭を 3 にして返す）。128 は 38400bps を表す。実際の速さに関係なく、xterm と同じ値を返す |
 
 **していないこと**
 
