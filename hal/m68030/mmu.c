@@ -270,14 +270,39 @@ void cpu_mmu_report(void)
         printf("note: TT0/TT1 ranges bypass the tables above\n");
 }
 
+/* ---- キャッシュ ---- */
+
+#define CACR_ED (0x0100u)               /* データのキャッシュを使う */
+#define CACR_CLEAR (0x0808u)            /* データと命令のキャッシュの中身を捨てる (CD, CI) */
+
+static void write_cacr(uint32_t v)
+{
+    __asm__ volatile("movec %0,%%cacr" :: "d"(v) : "memory");
+}
+
+uint32_t cpu_data_cache_off(void)
+{
+    const uint32_t old = read_cacr();
+    write_cacr((old & ~CACR_ED) | CACR_CLEAR);
+    return old;
+}
+
+void cpu_cache_restore(uint32_t saved)
+{
+    write_cacr(saved | CACR_CLEAR);
+}
+
 /* ---- 物理アドレスの窓 (TT1) ---- */
 
-static uint32_t saved_tt1;
+static uint32_t saved_tt1, saved_cacr;
 static int window_on;
 
 void cpu_phys_window(uint32_t paddr)
 {
     if (!window_on) {
+        /* 窓の中の書き込みはデータのキャッシュに入らないので、窓を動かしたり閉じたりした後に、キャッシュに残った
+           古い値 (スタックや変数) を読むおそれがある。窓を開いている間は、データのキャッシュを止めておく */
+        saved_cacr = cpu_data_cache_off();
         saved_tt1 = read_tt1();
         window_on = 1;
     }
@@ -291,29 +316,37 @@ void cpu_phys_window_off(void)
         return;
     write_tt1(saved_tt1);
     window_on = 0;
+    cpu_cache_restore(saved_cacr);
 }
 
-void cpu_mmu_report_addr(uint32_t addr)
+/* addr の変換をたどる。verbose なら道筋も表示する。変換できたら 1 を返し、*pa に物理アドレスを入れる */
+static int translate(uint32_t addr, int verbose, uint32_t *pa)
 {
     const uint32_t tc = read_tc(), tt0 = read_tt0(), tt1 = read_tt1();
     const uint64_t crp = read_crp(), srp = read_srp();
     struct layout l;
     decode_tc(tc, &l);
-    printf("%08x: ", (unsigned)addr);
+    *pa = addr;
+    if (verbose)
+        printf("%08x: ", (unsigned)addr);
     if (!l.enabled) {
-        printf("MMU disabled (physical = logical)\n");
-        return;
+        if (verbose)
+            printf("MMU disabled (physical = logical)\n");
+        return 1;
     }
     if (tt_match(tt0, addr) || tt_match(tt1, addr)) {
-        printf("transparent (%s)\n", tt_match(tt0, addr) ? "TT0" : "TT1");
-        return;
+        if (verbose)
+            printf("transparent (%s)\n", tt_match(tt0, addr) ? "TT0" : "TT1");
+        return 1;
     }
     const uint64_t root = l.sre ? srp : crp;
     int dt = (int)(root >> 32) & 3, longfmt = dt == 3, flags = 0, used = l.is;
     uint32_t a = (uint32_t)root & ~0xFu;
     if (dt == 1) {
-        printf("-> %08x (root page)\n", (unsigned)((a & ~0xFFu) + (addr << l.is >> l.is)));
-        return;
+        *pa = (a & ~0xFFu) + (addr << l.is >> l.is);
+        if (verbose)
+            printf("-> %08x (root page)\n", (unsigned)*pa);
+        return 1;
     }
     if (l.fcl && dt >= 2) {
         int f;
@@ -328,7 +361,8 @@ void cpu_mmu_report_addr(uint32_t addr)
         int f;
         read_desc(at, longfmt, &dt, &a, &f);
         flags |= f;
-        printf("[%c%u @%08x DT%d] ", 'A' + level, (unsigned)index, (unsigned)at, dt);
+        if (verbose)
+            printf("[%c%u @%08x DT%d] ", 'A' + level, (unsigned)index, (unsigned)at, dt);
         used += n;
         if (dt >= 2 && level == l.levels - 1) {     /* 間接の記述子 */
             read_desc(a & ~3u, dt == 3, &dt, &a, &f);
@@ -336,12 +370,26 @@ void cpu_mmu_report_addr(uint32_t addr)
         }
         if (dt == 1) {
             const uint32_t offset = used >= 32 ? 0 : (addr << used) >> used;
-            printf("-> %08x%s%s\n", (unsigned)((a & ~((1u << (32 - used)) - 1) & ~0xFFu) + offset),
-                   (flags & F_CI) ? " CI" : "", (flags & F_WP) ? " WP" : "");
-            return;
+            *pa = (a & ~((1u << (32 - used)) - 1) & ~0xFFu) + offset;
+            if (verbose)
+                printf("-> %08x%s%s\n", (unsigned)*pa, (flags & F_CI) ? " CI" : "", (flags & F_WP) ? " WP" : "");
+            return 1;
         }
         a &= ~0xFu;
         longfmt = dt == 3;
     }
-    printf("invalid\n");
+    if (verbose)
+        printf("invalid\n");
+    return 0;
+}
+
+void cpu_mmu_report_addr(uint32_t addr)
+{
+    uint32_t pa;
+    translate(addr, 1, &pa);
+}
+
+int cpu_translate(uint32_t addr, uint32_t *paddr)
+{
+    return translate(addr, 0, paddr);
 }

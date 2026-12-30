@@ -62,6 +62,7 @@ static const struct { const char *usage, *text; } help_items[] = {
     { "beep [hz[,ms]]",           "sound a tone (default 880 Hz, 120 ms)" },
     { "mmu [addr]",               "show MMU and cache state, or how addr is translated" },
     { "ramscan [start[,end]]",    "find physical RAM above MemTop (1MB steps)" },
+    { "mode32 [n[,start[,end]]]", "32-bit mode test: 0 info, 1 screen, 2 RAM, 3 RAM (split banks)" },
     { "scrbench [lines]",         "measure screen read/write/move and scrolling speed" },
     { "wo",                       "a fish swims across the line" },
     { "version",                  "show version" },
@@ -106,6 +107,11 @@ int cmd_ramscan(uint32_t start, uint32_t end)
 {
     platform_ram_scan(start, end);
     return 0;
+}
+
+int cmd_mode32(int test, uint32_t start, uint32_t end)
+{
+    return platform_mode32_test(test, start, end);
 }
 
 int cmd_mmu(uint32_t addr)
@@ -300,7 +306,7 @@ int cmd_port(int p)
         return -1;
     }
     serial_drain();                     /* 送りかけのものを今のポートで送り終える */
-    serial_init(n, serial_baud() ? serial_baud() : 9600);
+    serial_init(n, serial_baud() ? serial_baud() : 115200);
     printf("serial: %s, %u bps\n", port_name(serial_port()), (unsigned)serial_baud());
     return n;
 }

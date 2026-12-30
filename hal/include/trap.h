@@ -45,6 +45,15 @@ int trap_catch(struct trap_info *info) __attribute__((returns_twice));
 void trap_release(void);
 
 /**
+ * @brief 例外が起きたとき、trap_catch へ戻る前に 1 回だけ呼ぶ後始末の関数を決める
+ *
+ * MMU やキャッシュの設定を一時的に変えている間に例外が起きても、元に戻してから先へ進めるようにするためのもの。
+ * 関数は、割り込みをマスクした例外の処理の中で呼ばれる。呼んだら登録は消える。
+ * @param fn 後始末の関数 (0 なら登録を消す)
+ */
+void trap_set_cleanup(void (*fn)(void));
+
+/**
  * @brief 例外の番号の名前
  * @param vector 例外の番号
  * @return 名前 ("bus error" など)

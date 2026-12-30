@@ -16,6 +16,13 @@ extern struct trap_info *volatile trap_infop;   /* trapent.S */
 void trap_resume(int vector) __attribute__((noreturn));
 int trap_exc_handler(const uint8_t *frame);
 
+static void (*volatile cleanup)(void);
+
+void trap_set_cleanup(void (*fn)(void))
+{
+    cleanup = fn;
+}
+
 static uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] << 8 | p[1]); }
 static uint32_t rd32(const uint8_t *p) { return (uint32_t)rd16(p) << 16 | rd16(p + 2); }
 
@@ -41,9 +48,14 @@ int trap_exc_handler(const uint8_t *frame)
         }
     }
 
+    if (!trap_armed && vector == 31)    /* 構えていないときの割り込みボタンは無視する */
+        return 1;
+    if (cleanup) {
+        void (*const fn)(void) = cleanup;
+        cleanup = 0;
+        fn();
+    }
     if (!trap_armed) {
-        if (vector == 31)       /* 構えていないときの割り込みボタンは無視する */
-            return 1;
         trap_fatal(&info);
         return 0;
     }

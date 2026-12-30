@@ -47,10 +47,19 @@ int cmd_mmu(uint32_t addr);
 /**
  * @brief 物理 RAM がどこにあるかを調べて出す (調査用。書いた値はすぐ元に戻す)
  * @param start 調べ始める物理アドレス (0 なら、使っている RAM (MemTop) の次から)
- * @param end   調べ終える物理アドレスの次 (0 なら、機種の RAM の空間の終わりまで)
+ * @param end   調べ終える物理アドレスの次 (0 なら、RAM のバンクが見える範囲の終わりまで。SE/30 では 128MB)
  * @return 0
  */
 int cmd_ramscan(uint32_t start, uint32_t end);
+
+/**
+ * @brief 32 ビットのアドレスに切り替えて画面か RAM を調べ、元に戻してから結果を出す (調査用)
+ * @param test  0 = 今の状態を出すだけ, 1 = 画面, 2 = RAM, 3 = バンクの境目をいちばん大きくしてから RAM
+ * @param start 調べ始める物理アドレス (test が 2 か 3 のとき)
+ * @param end   調べ終える物理アドレスの次 (0 なら、test が 2 で 16MB、3 で 128MB まで)
+ * @return 調べられたら 0。失敗なら -1
+ */
+int cmd_mode32(int test, uint32_t start, uint32_t end);
 
 /**
  * @brief 魚 <o))))>< が今の行を右から左へ泳いでいく (約 3 秒。割り込みボタンで止められる)

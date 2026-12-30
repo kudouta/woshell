@@ -82,8 +82,27 @@ int platform_startup_icon(uint32_t bits[32]);
  *
  * 1MB ごとに、RAM があるか、別のアドレスのミラーかを調べる。各ブロックで書いた値はすぐ元に戻す。
  * @param start 調べ始める物理アドレス (0 なら、使っている RAM (MemTop) の次から)
- * @param end   調べ終える物理アドレスの次 (0 なら、機種の RAM の空間の終わりまで)
+ * @param end   調べ終える物理アドレスの次 (0 なら、RAM のバンクが見える範囲の終わりまで。SE/30 では 128MB)
  */
 void platform_ram_scan(uint32_t start, uint32_t end);
+
+/** platform_mode32_test で調べるもの */
+enum {
+    PLATFORM_MODE32_INFO   = 0,     /**< 今の状態を出すだけ (切り替えない) */
+    PLATFORM_MODE32_SCREEN = 1,     /**< 画面 (1 秒だけ白黒を反転し、読み戻して比べる) */
+    PLATFORM_MODE32_RAM    = 2,     /**< RAM (1MB ごと) */
+    PLATFORM_MODE32_BANKS  = 3,     /**< RAM のバンクの境目をいちばん大きくしてから、RAM (1MB ごと) */
+};
+
+/**
+ * @brief 32 ビットのアドレスに切り替えて画面か RAM を調べ、元のモードに戻してから結果を出す (調査用)
+ *
+ * 切り替えている間は割り込みをマスクする。途中で例外が起きたときも、元のモードに戻す。
+ * @param test  PLATFORM_MODE32_* のどれか
+ * @param start 調べ始める物理アドレス (RAM のときだけ使う)
+ * @param end   調べ終える物理アドレスの次 (0 なら、RAM は 16MB、BANKS は 128MB まで)
+ * @return 調べられたら 0。切り替えられないとき、画面が正しく読み書きできないとき、引数が正しくないときは -1
+ */
+int platform_mode32_test(int test, uint32_t start, uint32_t end);
 
 #endif
