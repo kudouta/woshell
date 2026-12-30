@@ -2,7 +2,7 @@
  * @file ramscan.h
  * @brief RAM を 1MB ごとに調べる処理 (SE/30 の中だけで使う)
  *
- * ramscan.c (24 ビットのまま、トランスペアレント変換の範囲から見る) と mode32.c (32 ビットに切り替えて見る) が使う。
+ * ramscan.c (トランスペアレント変換の範囲から見る) と、mode32.c と addr32.c (32 ビットに切り替えて見る) が使う。
  * 調べ方と、画面に描く帯の見方は ramscan.c の先頭にある。
  */
 #ifndef SE30_RAMSCAN_H
@@ -20,6 +20,12 @@
  * @return 調べてよければ 1
  */
 int ramscan_ready(void);
+
+/**
+ * @brief 触る位置が woshell の使う RAM と重ならないかを調べる (表示はしない)
+ * @return 重ならなければ 1
+ */
+int ramscan_fits(void);
 
 /**
  * @brief 進み具合の帯を描く場所 (画面の下の 8 行) を覚えて消し、ramscan_run が帯を描くようにする
@@ -51,5 +57,12 @@ void ramscan_run(uint32_t b0, uint32_t b1, uint32_t used, void (*open)(uint32_t 
  * @return ミラーを除いた RAM の量 (MB)
  */
 uint32_t ramscan_print(uint32_t b0, uint32_t b1);
+
+/**
+ * @brief ramscan_run で調べたブロックが、ミラーではない RAM か
+ * @param b ブロックの番号
+ * @return RAM なら 1。RAM がないかミラーなら 0
+ */
+int ramscan_is_ram(uint32_t b);
 
 #endif

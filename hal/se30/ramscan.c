@@ -4,7 +4,7 @@
  *
  * 24 ビットのモードでは、ROM の変換テーブルが RAM を 8MB の窓 (論理アドレス $000000-$7FFFFF) にしか割り当てないので、
  * それより先の物理 RAM は見えない。そこで CPU のトランスペアレント変換の範囲 (cpu_phys_window) を一時的に使い、
- * 物理アドレスを直接読み書きして調べる。
+ * 物理アドレスを直接読み書きして調べる。32 ビットのモードでも、同じ方法で調べられる。
  *
  * 調べ方 (1MB のブロックごと。各ブロックの先頭から PROBE_OFFSET の 2 語だけを使う。
  * ブロック 0 とそのミラーでも、ローメモリ変数や woshell と重ならない位置にしてある):
@@ -22,6 +22,7 @@
  * 目印を書く (右から左へ)、目印を読む、元に戻す (どちらも左から右へ)。
  */
 #include "ramscan.h"
+#include "addr32.h"
 #include "platform.h"
 #include "cpu.h"
 #include "irq.h"
@@ -55,9 +56,14 @@ static uint32_t window_top;
 static uint32_t bar_screen;             /* 帯を描く画面の先頭 (0 = 描いていない) */
 static uint32_t bar_saved[BAR_LINES][ROW_WORDS];
 
+int ramscan_fits(void)
+{
+    return (uint32_t)__stack_top <= PROBE_OFFSET;
+}
+
 int ramscan_ready(void)
 {
-    if ((uint32_t)__stack_top <= PROBE_OFFSET)
+    if (ramscan_fits())
         return 1;
     printf("woshell is too big for this test (ends at %08x)\n", (unsigned)(uint32_t)__stack_top);
     return 0;
@@ -177,6 +183,11 @@ void ramscan_run(uint32_t b0, uint32_t b1, uint32_t used, void (*open)(uint32_t 
     }
 }
 
+int ramscan_is_ram(uint32_t b)
+{
+    return present[b] && alias_of[b] < 0;
+}
+
 uint32_t ramscan_print(uint32_t b0, uint32_t b1)
 {
     /* 同じ種類が続く範囲を 1 行に。ミラーは元の範囲もまとめる */
@@ -215,8 +226,13 @@ static void close_all(void)
 
 void platform_ram_scan(uint32_t start, uint32_t end)
 {
-    const uint32_t in_use = MemTop;
-    if (start == 0)
+    /* 24 ビットのモードでは、ROM が見つけた RAM の次から調べる。32 ビットのモードでは RAM の範囲が ROM の見つけた形と違うので、
+       先頭から調べる。start より下の RAM は、使える範囲の一覧 (addr32.c) の分があるとみなす */
+    const int on32 = ADDR32_IS_ON;
+    uint32_t in_use = MemTop, below = 0, base, size;
+    if (on32)
+        platform_ram_region(0, &base, &in_use);
+    if (start == 0 && !on32)
         start = in_use;
     start = (start + BLOCK - 1) & ~(BLOCK - 1);
     if (end == 0)
@@ -231,7 +247,7 @@ void platform_ram_scan(uint32_t start, uint32_t end)
         return;
     const uint32_t b0 = start / BLOCK, b1 = end / BLOCK, used = (in_use + BLOCK - 1) / BLOCK;
     printf("RAM found by the ROM (MemTop): %08x (%u KB), usable up to BufPtr %08x\n",
-           (unsigned)in_use, (unsigned)(in_use >> 10), (unsigned)BufPtr);
+           (unsigned)MemTop, (unsigned)(MemTop >> 10), (unsigned)BufPtr);
     printf("scanning physical %08x-%08x by 1MB...\n", (unsigned)start, (unsigned)(end - 1));
 
     const uint16_t sr = irq_disable();
@@ -245,8 +261,13 @@ void platform_ram_scan(uint32_t start, uint32_t end)
     irq_restore(sr);
 
     const uint32_t total = ramscan_print(b0, b1);
-    /* 合計の見積もり: 調べ始めより下は、ROM が見つけた分 (MemTop まで) があるとみなす */
-    const uint32_t below = start < in_use ? start : in_use;
+    if (on32) {
+        for (int i = 0; platform_ram_region(i, &base, &size); i++)
+            if (base < start)
+                below += start - base < size ? start - base : size;
+    } else {
+        below = start < in_use ? start : in_use;
+    }
     printf("RAM above %08x: %u MB (mirrors not counted), about %u MB in total\n",
            (unsigned)start, (unsigned)total, (unsigned)(total + (below >> 20)));
 }

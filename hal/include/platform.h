@@ -22,10 +22,21 @@
 void platform_init(void);
 
 /**
- * @brief RAM の大きさ
+ * @brief 使える RAM の大きさ (platform_ram_region の範囲の合計)
  * @return RAM の大きさ (バイト)
  */
 uint32_t platform_ram_size(void);
+
+/**
+ * @brief 使える RAM の範囲
+ *
+ * RAM は、離れたいくつかの範囲に分かれていることがある。0 番の範囲はアドレス 0 から始まり、プログラム自身が入っている。
+ * @param n         範囲の番号 (0 から)
+ * @param[out] base 先頭のアドレス
+ * @param[out] size 大きさ (バイト)
+ * @return その番号の範囲があれば 1。なければ 0
+ */
+int platform_ram_region(int n, uint32_t *base, uint32_t *size);
 
 /**
  * @brief 本体を最初から起動し直す (ROM から)。戻らない
@@ -80,8 +91,9 @@ int platform_startup_icon(uint32_t bits[32]);
 /**
  * @brief 物理 RAM がどこにあるかを調べて表示する (調査用)
  *
- * 1MB ごとに、RAM があるか、別のアドレスのミラーかを調べる。各ブロックで書いた値はすぐ元に戻す。
- * @param start 調べ始める物理アドレス (0 なら、使っている RAM (MemTop) の次から)
+ * 1MB ごとに、RAM があるか、別のアドレスのミラーかを調べる。書いた値は、調べ終えるまでに元に戻す。
+ * @param start 調べ始める物理アドレス (0 なら、24 ビットのモードでは ROM が見つけた RAM (MemTop) の次から、
+ *              32 ビットのモードでは先頭から)
  * @param end   調べ終える物理アドレスの次 (0 なら、RAM のバンクが見える範囲の終わりまで。SE/30 では 128MB)
  */
 void platform_ram_scan(uint32_t start, uint32_t end);

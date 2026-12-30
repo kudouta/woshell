@@ -61,7 +61,7 @@ static const struct { const char *usage, *text; } help_items[] = {
     { "cls",                      "clear screen" },
     { "beep [hz[,ms]]",           "sound a tone (default 880 Hz, 120 ms)" },
     { "mmu [addr]",               "show MMU and cache state, or how addr is translated" },
-    { "ramscan [start[,end]]",    "find physical RAM above MemTop (1MB steps)" },
+    { "ramscan [start[,end]]",    "find physical RAM (1MB steps)" },
     { "mode32 [n[,start[,end]]]", "32-bit mode test: 0 info, 1 screen, 2 RAM, 3 RAM (split banks)" },
     { "scrbench [lines]",         "measure screen read/write/move and scrolling speed" },
     { "wo",                       "a fish swims across the line" },
@@ -829,7 +829,10 @@ void *malloc(uint32_t n)
     if (!heap_next)
         heap_next = ((uint32_t)__stack_top + 15) & ~15u;
     const uint32_t p = heap_next;
-    const uint32_t limit = platform_ram_size() - 0x10000;  /* RAM の終わりの近くは使わない */
+    uint32_t base, size;
+    if (!platform_ram_region(0, &base, &size))
+        return 0;
+    const uint32_t limit = base + size - 0x10000;   /* プログラムのある範囲だけを使う。終わりの近くは使わない */
     n = (n + 15) & ~15u;
     if (p + n > limit || p + n < p)
         return 0;
@@ -846,8 +849,10 @@ int cmd_mem(void)
 {
     if (!heap_next)
         heap_next = ((uint32_t)__stack_top + 15) & ~15u;
-    printf("RAM          0x00000000 - 0x%08x (%u KB)\n",
-           (unsigned)platform_ram_size(), (unsigned)(platform_ram_size() >> 10));
+    uint32_t base, size;
+    for (int i = 0; platform_ram_region(i, &base, &size); i++)
+        printf("RAM          0x%08x - 0x%08x (%u KB)\n", (unsigned)base, (unsigned)(base + size),
+               (unsigned)(size >> 10));
     printf("program      0x%08x - 0x%08x\n", (unsigned)_start, (unsigned)__bss_end);
     printf("stack top    0x%08x\n", (unsigned)__stack_top);
     printf("heap next    0x%08x\n", (unsigned)heap_next);

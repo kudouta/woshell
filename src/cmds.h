@@ -46,7 +46,8 @@ int cmd_mmu(uint32_t addr);
 
 /**
  * @brief 物理 RAM がどこにあるかを調べて出す (調査用。書いた値はすぐ元に戻す)
- * @param start 調べ始める物理アドレス (0 なら、使っている RAM (MemTop) の次から)
+ * @param start 調べ始める物理アドレス (0 なら、24 ビットのモードでは ROM が見つけた RAM (MemTop) の次から、
+ *              32 ビットのモードでは先頭から)
  * @param end   調べ終える物理アドレスの次 (0 なら、RAM のバンクが見える範囲の終わりまで。SE/30 では 128MB)
  * @return 0
  */
