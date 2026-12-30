@@ -15,7 +15,7 @@
 #include "vt.h"
 
 #define SERIAL_PORT_DEFAULT (SERIAL_MODEM) /* 起動したときのポート (変えるには port コマンド) */
-#define SERIAL_BAUD_DEFAULT (9600)      /* 起動したときの速さ (変えるには baud コマンド) */
+#define SERIAL_BAUD_DEFAULT (115200)    /* 起動したときの速さ (変えるには baud コマンド) */
 
 /* 起動のアイコン (32 x 32) の位置 (文字の領域の左上からのドット) と、起動の文を始める桁 (1 から)。
    文は 3 行 (12 ドット x 3 = 36 ドット) なので、上下に 2 ドットずつ空けて置く */

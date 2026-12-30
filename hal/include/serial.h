@@ -37,6 +37,8 @@ int serial_port(void);
 
 /**
  * @brief 1 バイト送る (バッファがいっぱいなら空くまで待つ。使っていなければ何もしない)
+ *
+ * 送信が 0.25 秒以上進まなければ、バッファに残っているものを捨てて先へ進む。
  * @param c バイト
  */
 void serial_putc(int c);
@@ -47,7 +49,7 @@ void serial_putc(int c);
  */
 int serial_getc(void);
 
-/** @brief 送り終わるまで待つ */
+/** @brief 送り終わるまで待つ (送信が 0.25 秒以上進まなければ、待つのをやめる) */
 void serial_drain(void);
 
 /** 送受信の記録 */

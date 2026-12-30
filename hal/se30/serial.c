@@ -56,6 +56,9 @@ static const struct {
 
 #define RX_SIZE (1024)
 #define TX_SIZE (4096)
+/* 送信がこの回数だけ続けて進まなければ、あきらめて送り残しを捨てる。1 回で VIA を 2 回以上読む (1 回 1.28us 以上) ので
+   0.25 秒以上になる (300bps の 1 文字は 33ms)。MAME は 115200 / 230400bps の送信が進まないため、これがないと止まる */
+#define TX_STUCK_LOOPS (100000)
 
 static volatile uint8_t *scc;
 static int cur_port = -1;           /* 使っているチャンネル (-1 = なし) */
@@ -233,8 +236,15 @@ void serial_putc(int c)
 {
     if (cur_port < 0)
         return;
-    for (;;) {
+    uint16_t last = tx_tail;
+    for (uint32_t stuck = 0;; stuck++) {
         const uint16_t sr = irq_disable();
+        if (tx_tail != last) {
+            last = tx_tail;
+            stuck = 0;
+        } else if (stuck >= TX_STUCK_LOOPS) {
+            tx_head = tx_tail;          /* 送信が進まない: 送り残しを捨てる */
+        }
         const uint16_t n = (uint16_t)((tx_head + 1) % TX_SIZE);
         if (n != tx_tail) {
             tx_buf[tx_head] = (uint8_t)c;
@@ -263,10 +273,15 @@ void serial_drain(void)
 {
     if (cur_port < 0)
         return;
-    for (;;) {
+    uint16_t last = tx_tail;
+    for (uint32_t stuck = 0;; stuck++) {
         const uint16_t sr = irq_disable();
         tx_kick();
-        const int done = tx_head == tx_tail && (rd(1) & RR1_ALL_SENT);
+        if (tx_tail != last) {
+            last = tx_tail;
+            stuck = 0;
+        }
+        const int done = (tx_head == tx_tail && (rd(1) & RR1_ALL_SENT)) || stuck >= TX_STUCK_LOOPS;
         irq_restore(sr);
         if (done)
             return;
