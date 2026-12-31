@@ -9,7 +9,7 @@ Macintosh SE/30 専用の簡易シェルです。ベアメタル（OS を使わ�
 - `wsl make` builds `build/woshell1440.img`, a bootable 1.44MB floppy image for the Macintosh SE/30
 - Run the image in MAME (`macse30`) or write it to a real 1.44MB floppy. **No Apple ROM is included**; supply your own ROM set for MAME
 - Documentation is written in Japanese
-- License: MIT. Apple, Macintosh and SE/30 are trademarks of Apple Inc. This project is not affiliated with Apple
+- License: MIT (FatFs in `third_party/fatfs/` has its own BSD-style license). Apple, Macintosh and SE/30 are trademarks of Apple Inc. This project is not affiliated with Apple
 
 ## 必要なもの
 
@@ -122,6 +122,7 @@ mame macse30 -printer null_modem -bitb1 socket.127.0.0.1:2333 -modem null_modem 
 | シリアルの起動時の速さ | 2026-12-31、同じビルドで、起動したときの 115200bps のまま PC の端末と送受信できる |
 | 32 ビットのモードでの起動 | 2026-12-31、`v0.3.1` の直前のビルドで確認。起動メッセージに `RAM 20480 KB` と出る。`mem`、`mode32`、`ramscan`、`scrbench`、`irqs`、`date`、`fd`、`mouse`、`reboot`（2 回）と、`$0400 0000` の読み書きが動く。`scrbench` は、画面全体の読み出し 17.7ms、書き込み 12.2ms、移動 22.3ms（334 行）で、24 ビットのときとほぼ同じ。`printf` のスクロールは、シリアルに 115200bps で出しながら 29 行/秒 |
 | SCSI（`scsi`、`scsipart`、`scsiread`） | 2027-01-01、`v0.3.1` のあとのビルドで、540MB の SCSI ディスクのエミュレーター（ID 1）をつないで確認。機器の名前と容量、パーティションの一覧、最初と最後のブロックを読める。1MB を `$0400 0000` へ読み込む速さは 198KB/s |
+| FAT のファイル（`mount`、`ls`、`cat`、`load`） | 2027-01-01、`v0.3.1` のあとのビルドで、FAT32 と FAT16（どちらも 64MB）のテスト用のディスクを確認。ファイルの一覧とテキストの表示が動き、999,999 バイトのファイルを `$0400 0000` へ末尾まで正しく読み込める。速さは、1 クラスターが 8KB のディスクで 184KB/s、512 バイトのディスクで 85KB/s。HFS のディスクを `mount` すると `no FAT volume` を出して終わる |
 
 **まだ確認していないこと、うまく動かないこと**
 
@@ -173,7 +174,8 @@ libc/      -> libc.a                        自前の小さな C ライブラリ
 | `src/` | シェル。くわしくは `src/README.md` を見てください |
 | `vtermlib/` | 端末ライブラリー、フォント、デモ、PC のテスト。くわしくは `vtermlib/README.md` を見てください |
 | `hal/` | インターフェースのヘッダー（`hal/include`）、SE/30 の実装（`hal/se30`）、68030 の部分（`hal/m68030`）、フロッピーイメージを作って書き込むツール（`hal/tools/se30`）。くわしくは `hal/README.md` を見てください |
-| `libc/` | `memcpy` / `memset`（GCC が呼び出しを生成するので必要）と `printf` / `sprintf`。くわしくは `libc/README.md` を見てください |
+| `libc/` | `memcpy` / `memset`（GCC が呼び出しを生成するので必要）、`memcmp` / `strchr`、`printf` / `sprintf`。くわしくは `libc/README.md` を見てください |
+| `third_party/fatfs/` | FAT のファイルシステムのライブラリー FatFs（ChaN 作、読み出し専用の設定）。くわしくは `third_party/fatfs/README.md` を見てください |
 | `tools/common/` | `mksymtab.py`（シンボルテーブルを作る）、`serterm.py`（MAME のシリアルにつなぐ端末） |
 | `macse30.ini`、`ui.ini` | MAME の設定。このフォルダーに置き、中のパスはこのフォルダーからの相対パスで書く |
 
@@ -212,6 +214,6 @@ libc/      -> libc.a                        自前の小さな C ライブラリ
 
 ## ライセンス
 
-MIT License（`LICENSE`）。
+MIT License（`LICENSE`）。`third_party/fatfs/` の FatFs は、FatFs のライセンス（`third_party/fatfs/LICENSE.txt`）に従います。
 
 Apple、Macintosh、SE/30 は Apple Inc. の商標です。このプロジェクトは Apple とは関係ありません。

@@ -3,6 +3,7 @@
 #   hal/       機種のレイヤー (インターフェースのヘッダーと SE/30 の実装)  → hal/build/libse30.a, crt0.o, boot.bin
 #   libc/      自前の小さな C ライブラリー (memcpy, printf)                → libc/build/libc.a
 #   vtermlib/  VT102 相当の端末 (機種に依存しない)                         → vtermlib/build/libvterm.a
+#   third_party/fatfs/  FAT のファイルシステム (FatFs。読み出し専用の設定)
 #   src/       シェル                                                      → build/woshell1440.img (1.44MB のフロッピー)
 #   MACHINE=se30  機種 (hal/<機種>)。今は se30 だけ
 #   FONT=...      端末のフォントのファイル (形式は vtermlib/assets/font/ のファイルを参照)。vtermlib のフォルダーからの相対パスで書く
@@ -25,6 +26,7 @@ GIT_DESC := $(filter-out v$(VERSION),$(shell git describe --tags --always --dirt
 HAL  := hal
 VT   := vtermlib
 LIBC := libc
+FATFS := third_party/fatfs
 B    := build
 
 # -g: ELF (build/stage2.elf) に行番号や型の情報を付ける (gdb, addr2line, objdump -S 用)。
@@ -32,12 +34,12 @@ B    := build
 CFLAGS  := -m68030 -m68881 -O2 -g -std=gnu11 -Wall -Wextra \
            -ffreestanding -fno-pic -fno-pie \
            -fomit-frame-pointer -fno-asynchronous-unwind-tables \
-           -Isrc -I$(VT)/src -I$(VT)/build -I$(HAL)/include -I$(HAL)/$(MACHINE) -I$(LIBC)/src -I$(B) $(EXTRA_CFLAGS)
+           -Isrc -I$(VT)/src -I$(VT)/build -I$(HAL)/include -I$(HAL)/$(MACHINE) -I$(LIBC)/src -I$(FATFS) -I$(B) $(EXTRA_CFLAGS)
 LDFLAGS := -nostdlib -static -no-pie -Wl,--build-id=none \
            -Wl,--defsym=LOAD_ADDR=$(LOAD_ADDR)
 
-OBJS    := $(addprefix $(B)/obj/,main.o console.o shell.o cmds.o)
-HEADERS := $(wildcard src/*.h $(VT)/src/*.h $(HAL)/include/*.h $(HAL)/$(MACHINE)/*.h $(LIBC)/src/*.h)
+OBJS    := $(addprefix $(B)/obj/,main.o console.o shell.o cmds.o disk.o ff.o ffunicode.o)
+HEADERS := $(wildcard src/*.h $(VT)/src/*.h $(HAL)/include/*.h $(HAL)/$(MACHINE)/*.h $(LIBC)/src/*.h $(FATFS)/*.h)
 
 # 下位のレイヤーが作るもの
 HAL_OUT  := $(HAL)/build/lib$(MACHINE).a $(HAL)/build/crt0.o $(HAL)/build/boot.bin
@@ -66,6 +68,10 @@ $(LIBC_OUT): FORCE
 $(B)/obj/%.o: src/%.c $(HEADERS) | $(VT_OUT)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c -o $@ $<
+
+$(B)/obj/%.o: $(FATFS)/%.c $(HEADERS)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -Wno-unused-parameter -c -o $@ $<
 
 # バージョンの値を build/version.h に書く。中身が変わったときだけ書き換える (変わらなければ作り直しは起きない)
 $(B)/version.h: FORCE

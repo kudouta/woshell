@@ -234,6 +234,37 @@ int cmd_scsiread(int id, uint32_t block, uint32_t n, uint32_t addr);
 int cmd_scsipart(int id);
 
 /**
+ * @brief SCSI のディスクの FAT を、ls、cat、load で使えるようにする (ディスクには書かない)
+ *
+ * パーティションがあれば、最初に見つけた FAT のパーティションを使う。
+ * @param id 機器の ID (0-6)
+ * @return 0。失敗したら負の数 (FatFs の FRESULT の符号を変えたものか、SCSI_ERR_*)
+ */
+int cmd_mount(int id);
+
+/**
+ * @brief ファイルの一覧 (日時、大きさ、名前) を出す
+ * @param path フォルダー。0 なら最上位
+ * @return ファイルとフォルダーの数。失敗したら負の数
+ */
+int cmd_ls(const char *path);
+
+/**
+ * @brief テキストのファイルを画面に出す (キーを押すと止まる)。制御文字と ASCII でない文字は '.' にする
+ * @param path ファイル
+ * @return 出したバイト数。失敗したら負の数
+ */
+int cmd_cat(const char *path);
+
+/**
+ * @brief ファイル全体を RAM に読み込む (プログラムのある所には読み込まない)
+ * @param path ファイル
+ * @param addr 読み込む先のアドレス
+ * @return 読んだバイト数。失敗したら負の数
+ */
+int cmd_load(const char *path, uint32_t addr);
+
+/**
  * @brief ADB の機器の一覧 (アドレス、種類、R3、受け取った R0 の数と最後の値) と、バスの回数を出す
  * @return 見つかった機器の数
  */

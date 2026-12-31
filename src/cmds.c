@@ -21,6 +21,8 @@
 #include "serial.h"
 #include "floppy.h"
 #include "scsi.h"
+#include "ff.h"
+#include "disk.h"
 #include "adb.h"
 #include "mouse.h"
 #include "version.h"                    /* build/version.h (Makefile が VERSION と git から作る) */
@@ -56,6 +58,10 @@ static const struct { const char *usage, *text; } help_items[] = {
     { "scsi",                     "list SCSI devices (ID 0-6)" },
     { "scsipart id",              "list the Apple partitions of a SCSI disk" },
     { "scsiread id,blk[,n[,addr]]", "show n blocks of a SCSI disk, or read them to addr" },
+    { "mount id",                 "use the FAT volume on a SCSI disk (read only)" },
+    { "ls [\"folder\"]",          "list files" },
+    { "cat \"file\"",             "show a text file (key = stop)" },
+    { "load \"file\", addr",      "read a file into RAM (returns its size)" },
     { "adb",                      "ADB devices, their last R0 data and bus counts" },
     { "adbscan",                  "look for ADB devices again (Talk R3 to 1-15)" },
     { "adbtalk addr,reg",         "send Talk and show the reply" },
@@ -624,16 +630,31 @@ int cmd_scsi(void)
     return found;
 }
 
-/* addr から len バイトが、プログラムやローメモリに重ならず、1 つの RAM の範囲に入っているか */
-static int scsi_dest_ok(uint32_t addr, uint32_t len)
+static uint32_t heap_next;              /* malloc が次に渡すアドレス */
+
+static void heap_start(void)
+{
+    if (!heap_next)
+        heap_next = ((uint32_t)__stack_top + 15) & ~15u;
+}
+
+/* addr からその RAM の範囲の終わりまでのバイト数。プログラムやローメモリ、RAM でない所なら 0 */
+static uint32_t ram_room(uint32_t addr)
 {
     uint32_t base, size;
     if (addr < (uint32_t)__stack_top)
         return 0;
     for (int i = 0; platform_ram_region(i, &base, &size); i++)
-        if (addr >= base && addr - base < size && len <= size - (addr - base))
-            return 1;
+        if (addr >= base && addr - base < size)
+            return size - (addr - base);
     return 0;
+}
+
+/* addr から len バイトが、プログラムやローメモリに重ならず、1 つの RAM の範囲に入っているか */
+static int ram_dest_ok(uint32_t addr, uint32_t len)
+{
+    const uint32_t room = ram_room(addr);
+    return room && len <= room;
 }
 
 int cmd_scsiread(int id, uint32_t block, uint32_t n, uint32_t addr)
@@ -655,7 +676,7 @@ int cmd_scsiread(int id, uint32_t block, uint32_t n, uint32_t addr)
     }
     const uint32_t len = n * size;
     if (addr) {
-        if (!scsi_dest_ok(addr, len)) {
+        if (!ram_dest_ok(addr, len)) {
             printf("0x%08x + %u bytes is not free RAM (see mem)\n", (unsigned)addr, (unsigned)len);
             return SCSI_ERR_ARG;
         }
@@ -740,6 +761,183 @@ int cmd_scsipart(int id)
                (unsigned)(e->count / 2), type, name);
     }
     return (int)total;
+}
+
+/* ---- FAT のファイル (読み出しだけ。FatFs を使う) ---- */
+
+static FATFS fat_fs;
+static FIL fat_file;
+static DIR fat_dir;
+static FILINFO fat_info;
+static int fat_mounted;
+static volatile int fat_busy;   /* 途中で割り込みボタンや例外でプロンプトに戻ると、1 のまま残る */
+
+static const char *fat_error_name(FRESULT r)
+{
+    switch (r) {
+    case FR_DISK_ERR:       return "disk read error";
+    case FR_NOT_READY:      return "disk not ready";
+    case FR_NO_FILE:        return "file not found";
+    case FR_NO_PATH:        return "folder not found";
+    case FR_INVALID_NAME:   return "bad name";
+    case FR_DENIED:         return "not a file";
+    case FR_NO_FILESYSTEM:  return "no FAT volume";
+    default:                return "FAT error";
+    }
+}
+
+/* 失敗の内容を出して、負の数にして返す */
+static int fat_report(FRESULT r)
+{
+    fat_busy = 0;
+    if ((r == FR_DISK_ERR || r == FR_NOT_READY) && disk_error() != SCSI_OK)
+        scsi_report(disk_scsi_id(), disk_error());
+    else
+        printf("%s (%d)\n", fat_error_name(r), r);
+    return -(int)r;
+}
+
+/* ファイルのコマンドの始め。前のコマンドが途中で終わっていたら、読みかけの内容を捨てるためにマウントし直す */
+static int fat_begin(void)
+{
+    if (!fat_mounted) {
+        printf("no disk (use mount id)\n");
+        return -(int)FR_NOT_ENABLED;
+    }
+    if (fat_busy) {
+        const FRESULT r = f_mount(&fat_fs, "0:", 1);
+        if (r)
+            return fat_report(r);
+    }
+    fat_busy = 1;
+    return 0;
+}
+
+int cmd_mount(int id)
+{
+    if (id < 0 || id >= SCSI_IDS) {
+        printf("SCSI ID is 0-%d\n", SCSI_IDS - 1);
+        return SCSI_ERR_ARG;
+    }
+    fat_mounted = 0;
+    disk_set_scsi(id);
+    const FRESULT r = f_mount(&fat_fs, "0:", 1);
+    if (r)
+        return fat_report(r);
+    char label[34];
+    if (f_getlabel("0:", label, 0))
+        label[0] = 0;
+    fat_mounted = 1;
+    fat_busy = 0;
+    printf("SCSI %d: %s, %u MB", id, fat_fs.fs_type == FS_FAT32 ? "FAT32" : fat_fs.fs_type == FS_FAT16 ? "FAT16" : "FAT12",
+           (unsigned)((uint64_t)(fat_fs.n_fatent - 2) * fat_fs.csize / 2048));
+    if (label[0])
+        printf(", \"%s\"", label);
+    printf("\n");
+    return 0;
+}
+
+/* 名前を出す。端末にない文字は ? にする */
+static void fat_print_name(const char *s)
+{
+    for (; *s; s++)
+        printf("%c", *s >= 0x20 && *s < 0x7F ? *s : '?');
+}
+
+int cmd_ls(const char *path)
+{
+    int n = 0;
+    int err = fat_begin();
+    if (err)
+        return err;
+    FRESULT r = f_opendir(&fat_dir, path ? path : "/");
+    if (r)
+        return fat_report(r);
+    while ((r = f_readdir(&fat_dir, &fat_info)) == FR_OK && fat_info.fname[0]) {
+        const unsigned d = fat_info.fdate, t = fat_info.ftime;
+        printf("%04u-%02u-%02u %02u:%02u ", (d >> 9) + 1980, (d >> 5) & 15, d & 31, t >> 11, (t >> 5) & 63);
+        if (fat_info.fattrib & AM_DIR)
+            printf("%10s  ", "<DIR>");
+        else
+            printf("%10u  ", (unsigned)fat_info.fsize);
+        fat_print_name(fat_info.fname);
+        printf("\n");
+        console_flush();
+        n++;
+    }
+    if (r)
+        return fat_report(r);
+    fat_busy = 0;
+    return n;
+}
+
+int cmd_cat(const char *path)
+{
+    UINT n;
+    int total = 0, last = 0;
+    if (!path) {
+        printf("cat \"file\"\n");
+        return -(int)FR_INVALID_NAME;
+    }
+    int err = fat_begin();
+    if (err)
+        return err;
+    FRESULT r = f_open(&fat_file, path, FA_READ);
+    while (r == FR_OK && (r = f_read(&fat_file, scsi_buf, 512, &n)) == FR_OK && n) {
+        for (UINT i = 0; i < n; i++) {
+            /* 改行は CR LF、LF、CR のどれでもよい。ESC などの制御文字は端末に渡さない */
+            const int c = scsi_buf[i];
+            if (c == '\r' || (c == '\n' && last != '\r'))
+                printf("\n");
+            else if (c != '\n')
+                printf("%c", c == '\t' || (c >= 0x20 && c < 0x7F) ? c : '.');
+            last = c;
+        }
+        total += (int)n;
+        console_flush();
+        if (keyboard_getc() >= 0) {
+            printf("\nstopped\n");
+            break;
+        }
+    }
+    if (r)
+        return fat_report(r);
+    if (last != '\n' && last != '\r')
+        printf("\n");
+    fat_busy = 0;
+    return total;
+}
+
+int cmd_load(const char *path, uint32_t addr)
+{
+    UINT n;
+    if (!path) {
+        printf("load \"file\", addr\n");
+        return -(int)FR_INVALID_NAME;
+    }
+    int err = fat_begin();
+    if (err)
+        return err;
+    FRESULT r = f_open(&fat_file, path, FA_READ);
+    if (r)
+        return fat_report(r);
+    const uint32_t len = f_size(&fat_file);
+    if (!ram_dest_ok(addr, len)) {
+        printf("0x%08x + %u bytes is not free RAM (see mem)\n", (unsigned)addr, (unsigned)len);
+        fat_busy = 0;
+        return SCSI_ERR_ARG;
+    }
+    const uint32_t t0 = timer_now();
+    r = f_read(&fat_file, (void *)addr, len, &n);
+    const uint32_t ms = to_ms(timer_now() - t0);
+    if (r)
+        return fat_report(r);
+    fat_busy = 0;
+    if (n != len)
+        printf("file is shorter than its size\n");
+    printf("%u bytes to 0x%08x in %u ms (%u KB/s)\n", n, (unsigned)addr, (unsigned)ms,
+           ms ? (unsigned)((uint64_t)n * 1000u / 1024u / ms) : 0u);
+    return (int)n;
 }
 
 /* ---- ADB (調査用) ---- */
@@ -1004,12 +1202,10 @@ int cmd_m(uint32_t addr, int width)
 
 /* ---- メモリ ---- */
 
-static uint32_t heap_next;
 
 void *malloc(uint32_t n)
 {
-    if (!heap_next)
-        heap_next = ((uint32_t)__stack_top + 15) & ~15u;
+    heap_start();
     const uint32_t p = heap_next;
     uint32_t base, size;
     if (!platform_ram_region(0, &base, &size))
@@ -1029,8 +1225,7 @@ void free(void *p)
 
 int cmd_mem(void)
 {
-    if (!heap_next)
-        heap_next = ((uint32_t)__stack_top + 15) & ~15u;
+    heap_start();
     uint32_t base, size;
     for (int i = 0; platform_ram_region(i, &base, &size); i++)
         printf("RAM          0x%08x - 0x%08x (%u KB)\n", (unsigned)base, (unsigned)(base + size),
