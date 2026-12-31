@@ -1,8 +1,8 @@
 /**
  * @file test_vt.c
- * @brief 端末の中身 (vtcore.c) を PC で確認する。make test
+ * @brief 端末の内部処理 (vtcore.c) を PC で確認する。make test
  *
- * 描く側 (vtdraw.c) の代わりに何もしない関数をつなぎ、シーケンスを流して文字の表と返事を調べる。
+ * 描く側 (vtdraw.c) の代わりに何もしない関数をつなぎ、シーケンスを流して文字の表と応答を調べる。
  */
 #include <stdio.h>
 #include <string.h>
@@ -37,7 +37,7 @@ static const char *row(int r)
     return buf;
 }
 
-/* 入力の流れ (返事) を全部取り出す */
+/* 入力の流れ (応答) を全部取り出す */
 static const char *replies(void)
 {
     static char buf[256];
@@ -154,7 +154,7 @@ int main(void)
     snprintf(want, sizeof want, "line%d", VTCORE_ROWS);
     CHECK_STR(row(VTCORE_ROWS - 1), want);
 
-    /* 返事: DA, DSR, CPR, DECOM */
+    /* 応答: DA, DSR, CPR, DECOM */
     fresh();
     feed("\033[c");
     CHECK_STR(replies(), "\033[?6c");
@@ -182,7 +182,7 @@ int main(void)
     feed("\r\033[3g\tZ");
     CHECK(vtcore_line(0)[VTCORE_COLS - 1].ch == 'Z');
 
-    /* 属性と文字の組 */
+    /* 属性と文字セット */
     fresh();
     feed("\033[1;4mA\033[7mB\033[0mC\033[5;8mD\033[mE");
     CHECK(vtcore_line(0)[0].attr == (VTCORE_ATTR_BOLD | VTCORE_ATTR_UNDERLINE));
@@ -221,7 +221,7 @@ int main(void)
     CHECK_STR(row(0), want);
     CHECK_STR(row(VTCORE_ROWS - 1), want);
 
-    /* 代わりの画面 */
+    /* 代替画面 */
     fresh();
     feed("main\033[?1049h");
     CHECK_STR(row(0), "");
@@ -231,7 +231,7 @@ int main(void)
     CHECK_STR(row(0), "main");
     CHECK(vtcore_state.x == 4 && vtcore_state.y == 0);
 
-    /* カーソルを覚える / 戻す */
+    /* カーソルの保存 / 復元 */
     fresh();
     feed("\033[3;4H\033[1m\0337\033[H\033[m\0338X");
     CHECK(vtcore_line(2)[3].ch == 'X' && vtcore_line(2)[3].attr == VTCORE_ATTR_BOLD);

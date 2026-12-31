@@ -744,7 +744,7 @@ int cmd_scsipart(int id)
 
 /* ---- ADB (調査用) ---- */
 
-/* 初めから決まっている番地の、機器の種類の名前 */
+/* 初めから決まっているアドレスの、機器の種類の名前 */
 static const char *adb_kind(int addr)
 {
     switch (addr) {

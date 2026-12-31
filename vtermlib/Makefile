@@ -4,7 +4,7 @@
 #     build/libvterm.a     端末 (vt.h)。フォントもここに入る
 #     build/vterm1440.img  デモ (demo/main.c。hal の lib$(MACHINE).a、libc の libc.a ともリンクする)
 #   make lib        ライブラリーだけを作る
-#   make test       PC で端末の中身 (vtcore.c) を確認する
+#   make test       PC で端末の内部処理 (vtcore.c) を確認する
 #   FONT=...        フォントのファイル (テキスト)。大きさが変わると画面の桁数と行数も変わる
 #   HAL=...         機種のレイヤーの場所 (標準は ../hal)、LIBC=... C ライブラリーの場所 (標準は ../libc)、MACHINE=se30
 
@@ -89,7 +89,7 @@ $(B)/stage2.lst: $(B)/stage2.elf
 $(B)/vterm1440.img: $(HAL)/build/boot.bin $(B)/stage2.bin $(HAL)/tools/$(MACHINE)/mkfloppy.py
 	python3 -I $(HAL)/tools/$(MACHINE)/mkfloppy.py $(HAL)/build/boot.bin $(B)/stage2.bin $@ 1440
 
-# ---- PC で確認する (端末の中身だけ。画面は描かない) ----
+# ---- PC で確認する (端末の内部処理だけ。画面は描かない) ----
 $(B)/host/test_vt: tests/test_vt.c src/vtcore.c src/vtcore.h $(B)/font.h
 	@mkdir -p $(@D)
 	$(HOSTCC) -O1 -g -std=gnu11 -Wall -Wextra -Isrc -I$(HAL)/include -I$(HAL)/$(MACHINE) -I$(LIBC)/src -I$(B) \

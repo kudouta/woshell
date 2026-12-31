@@ -2,20 +2,20 @@
  * @file adb.h
  * @brief ADB (Apple Desktop Bus) のバス (機器に依存しない部分)
  *
- * ADB には、番地 1-15 の機器を 16 台までつなげる。どの機器にも 4 つのレジスター (R0-R3) がある。
- * ホストが送るコマンドは 1 バイトで、上位 4 ビットが番地、続く 2 ビットが種類、下位 2 ビットがレジスター。
+ * ADB には、アドレス 1-15 の機器を 16 台までつなげる。どの機器にも 4 つのレジスター (R0-R3) がある。
+ * ホストが送るコマンドは 1 バイトで、上位 4 ビットがアドレス、続く 2 ビットが種類、下位 2 ビットがレジスター。
  * - Talk: 機器にレジスターの中身 (2-8 バイト) を送らせる。R0 は機器が伝えたいデータ (キー、動き)
  * - Listen: 機器のレジスターに書く
  * - Flush: 機器がためているデータを捨てさせる
  * - SendReset: バスのすべての機器を初期状態に戻す
- * R3 は、どの機器も同じ形: 1 バイト目の下位 4 ビットが番地、2 バイト目が機器の種類 (handler ID)。
+ * R3 は、どの機器も同じ形: 1 バイト目の下位 4 ビットがアドレス、2 バイト目が機器の種類 (handler ID)。
  *
- * 起動すると、番地 1-15 に Talk R3 を送り、答えた機器を一覧にする (adb_scan)。
+ * 起動すると、アドレス 1-15 に Talk R3 を送り、答えた機器を一覧にする (adb_scan)。
  * その後は、一覧の機器のどれか 1 つに Talk R0 を送る (問い合わせ)。データがなければ、または
  * ほかの機器がデータを持っていてサービス要求が来たら、問い合わせる機器を一覧の次の機器に替える。
- * 受け取った R0 のデータは、番地ごとに登録した関数 (adb_set_handler) に渡す。
+ * 受け取った R0 のデータは、アドレスごとに登録した関数 (adb_set_handler) に渡す。
  * キーボード (keyboard.c) とマウス (mouse.c) は、この仕組みの上で動く。
- * それ以外の機器も、番地を指定して同じように扱える (raw の機器)。
+ * それ以外の機器も、アドレスを指定して同じように扱える (raw の機器)。
  *
  * 出典: Guide to the Macintosh Family Hardware 2nd ed. の 8 章 (G)。
  */
@@ -24,13 +24,13 @@
 
 #include <stdint.h>
 
-/** 初めから決まっている番地: キーボード */
+/** 初めから決まっているアドレス: キーボード */
 #define ADB_ADDR_KEYBOARD (2)
-/** 初めから決まっている番地: マウスなど、相対的に動く機器 */
+/** 初めから決まっているアドレス: マウスなど、相対的に動く機器 */
 #define ADB_ADDR_MOUSE    (3)
-/** 初めから決まっている番地: タブレットなど、絶対的な位置を伝える機器 */
+/** 初めから決まっているアドレス: タブレットなど、絶対的な位置を伝える機器 */
 #define ADB_ADDR_TABLET   (4)
-/** 番地の数 (0 はホスト。機器は 1-15) */
+/** アドレスの数 (0 はホスト。機器は 1-15) */
 #define ADB_ADDRS         (16)
 /** 1 つのレジスターの最大のバイト数 */
 #define ADB_REG_MAX       (8)
@@ -49,7 +49,7 @@
 /** adb_command の結果: 時間内に終わらなかった (バスが止まっているなど) */
 #define ADB_TIMEOUT  (-2)
 
-/** 番地ごとの機器の状態 */
+/** アドレスごとの機器の状態 */
 struct adb_device {
     uint8_t present;                    /**< 1 = adb_scan で Talk R3 に答えた */
     uint8_t handler;                    /**< 機器の種類 (R3 の 2 バイト目) */
@@ -72,7 +72,7 @@ struct adb_stats {
  * @brief R0 のデータを受け取る関数
  *
  * 割り込みの中で呼ばれるので、短く済ませる。
- * @param addr 番地
+ * @param addr アドレス
  * @param data R0 のデータ
  * @param len バイト数
  */
@@ -86,21 +86,21 @@ typedef void (*adb_handler)(int addr, const uint8_t *data, int len);
 void adb_start(void);
 
 /**
- * @brief 機器を探し直す (番地 1-15 に Talk R3 を送る)
+ * @brief 機器を探し直す (アドレス 1-15 に Talk R3 を送る)
  * @return 見つかった機器の数
  */
 int adb_scan(void);
 
 /**
- * @brief 番地の機器の状態
- * @param addr 番地 (0-15)
- * @return 状態。番地が範囲外なら 0
+ * @brief 指定したアドレスの機器の状態を返す
+ * @param addr アドレス (0-15)
+ * @return 状態。アドレスが範囲外なら 0
  */
 const struct adb_device *adb_device(int addr);
 
 /**
  * @brief R0 のデータを受け取る関数を登録する
- * @param addr 番地 (1-15)
+ * @param addr アドレス (1-15)
  * @param fn 関数。0 なら登録を外す
  */
 void adb_set_handler(int addr, adb_handler fn);
@@ -118,8 +118,8 @@ void adb_set_handler(int addr, adb_handler fn);
 int adb_command(uint8_t cmd, const uint8_t *out, int out_len, uint8_t *in);
 
 /**
- * @brief 今問い合わせている機器の番地
- * @return 番地。機器が 1 つもなければ 0
+ * @brief 今問い合わせている機器のアドレス
+ * @return アドレス。機器が 1 つもなければ 0
  */
 int adb_poll_addr(void);
 

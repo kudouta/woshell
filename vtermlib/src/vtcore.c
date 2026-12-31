@@ -20,8 +20,8 @@
 struct vtcore_state vtcore_state;
 uint8_t vtcore_dirty_row[VTCORE_ROWS];
 
-static struct vtcore_screen screens[2];     /* 0 = 通常の画面, 1 = 代わりの画面 (xterm の ?1049 など) */
-static int alt;                         /* 代わりの画面を見せている */
+static struct vtcore_screen screens[2];     /* 0 = 通常の画面, 1 = 代替画面 (xterm の ?1049 など) */
+static int alt;                         /* 代替画面を見せている */
 
 /* モード */
 static int m_awm;                       /* DECAWM: 右端で次の行へ折り返す */
@@ -33,13 +33,13 @@ static int m_kpam;                      /* DECKPAM: テンキーで ESC O p な�
 
 static int wrap_pending;                /* 右端に書いた直後 (次の文字で折り返す) */
 static uint8_t cur_attr;                /* これから書く文字の属性 */
-static uint8_t gset[2];                 /* G0, G1 の文字の組 ('B' = ASCII, '0' = 線画, 'A' = 英国) */
+static uint8_t gset[2];                 /* G0, G1 の文字セット ('B' = ASCII, '0' = 線画, 'A' = 英国) */
 static int gl;                          /* 使っている組 (0 = G0, 1 = G1。SI / SO で切り替え) */
 static int top, bot;                    /* スクロール範囲 (行, 両端を含む) */
 static uint8_t tabs[VTCORE_COLS];           /* タブの位置 */
 static int last_ch = -1;                /* 最後に書いた文字 (REP 用) */
 
-/* DECSC で覚えるもの (画面ごと) */
+/* DECSC で保存するもの (画面ごと) */
 struct saved {
     int valid;
     int x, y, wrap;
@@ -49,7 +49,7 @@ struct saved {
 };
 static struct saved saved[2];
 
-/* ---- 入力の流れ (キーと返事) ---- */
+/* ---- 入力の流れ (キーと応答) ---- */
 static uint8_t inq[512];
 static unsigned inq_head, inq_tail;
 
@@ -540,10 +540,10 @@ static void set_dec_mode(int mode, int on)
     case 7: m_awm = on; if (!on) wrap_pending = 0; break;
     case 12: vtcore_state.cursor_blink = on; break;
     case 25: vtcore_state.cursor_visible = on; break;
-    case 47:                            /* ?47: 代わりの画面 (切り替えるときに消さない) */
+    case 47:                            /* ?47: 代替画面 (切り替えるときに消さない) */
         use_screen(on);
         break;
-    case 1047:                          /* ?1047: 代わりの画面。戻るときに代わりの画面を消す */
+    case 1047:                          /* ?1047: 代替画面。戻るときに代替画面を消す */
         if (!on && alt)
             clear_screen(&screens[1]);
         use_screen(on);
@@ -554,12 +554,12 @@ static void set_dec_mode(int mode, int on)
         else
             restore_cursor();
         break;
-    case 1049:                          /* カーソルを覚えて、消した代わりの画面へ */
+    case 1049:                          /* カーソルを保存して、消した代替画面へ */
         if (on && !alt) {
             save_cursor();
             use_screen(1);
             clear_screen(&screens[1]);
-            /* 代わりの画面のカーソルの記憶は、通常の画面のものを写す (戻るときに使う) */
+            /* 代替画面のカーソルの記憶は、通常の画面のものを写す (戻るときに使う) */
             saved[1] = saved[0];
         } else if (!on && alt) {
             use_screen(0);

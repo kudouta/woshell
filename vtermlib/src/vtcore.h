@@ -1,6 +1,6 @@
 /**
  * @file vtcore.h
- * @brief 端末の中身 (文字の表, 状態) と、描く側 (vtdraw.c) との取り決め (VTermLib の中だけで使う)
+ * @brief 端末の内部処理 (文字の表, 状態) と、描く側 (vtdraw.c) との取り決め (VTermLib の中だけで使う)
  *
  * vtcore.c は文字の流れを解釈して文字の表を書き換えるだけで、画面には触らない。
  * 描く側は文字の表を読んで画面を作る。表を書き換えた行には vtcore_mark で印を付け、
@@ -44,7 +44,7 @@ struct vtcore_cell {
     uint8_t attr;                       /**< VTCORE_ATTR_ の組み合わせ */
 };
 
-/** 画面 1 枚 (通常の画面と、xterm の代わりの画面の 2 枚がある)。
+/** 画面 1 枚 (通常の画面と、xterm の代替画面の 2 枚がある)。
     行は map で引く (画面の行 r の中身 = cell[map[r]])。スクロールでは map だけを回す */
 struct vtcore_screen {
     struct vtcore_cell cell[VTCORE_ROWS][VTCORE_COLS];
@@ -122,7 +122,7 @@ void vtcore_putc(int c);
 void vtcore_key(int key);
 
 /**
- * @brief 入力の流れ (キーと端末の返事) から 1 バイト取り出す
+ * @brief 入力の流れ (キーと端末の応答) から 1 バイト取り出す
  * @return バイト。なければ -1
  */
 int vtcore_getc(void);

@@ -2,7 +2,7 @@
  * @file video.h
  * @brief 画面 (機種に依存しないインターフェース)
  *
- * 画面は 1 ドット 1 ビット (1 = 黒)。1 行は 32 ビットの語の並びで、最上位ビットが左端。
+ * 画面は 1 ドット 1 ビット (1 = 黒)。1 行は 32 ビットのワードの配列で、最上位ビットが左端。
  * 大きさは machine.h の VIDEO_W x VIDEO_H (VIDEO_W は 32 の倍数)。
  */
 #ifndef INCLUDE_VIDEO_H
@@ -19,7 +19,7 @@
  * @param y   行 (0 から)
  * @param w0  書き始める語 (0 から)
  * @param w1  書き終える語 (この語も書く)
- * @param row 1 行分の語の並び。row[w0..w1] を書く
+ * @param row 1 行分のワードの配列。row[w0..w1] を書く
  */
 void video_write(int y, int w0, int w1, const uint32_t *row);
 

@@ -293,7 +293,7 @@ static void page_keys(void)
             continue;
         }
         if (c == '3') {
-            printf(CSI "c" CSI "6n" CSI "18t");     /* 返事は入力の流れに入る */
+            printf(CSI "c" CSI "6n" CSI "18t");     /* 応答は入力の流れに入る */
             printf("[replies] ");
             continue;
         }
@@ -338,7 +338,7 @@ static void page_speed(void)
     title("Speed: plain text output with jump scroll");
     static const char line[] = "The quick brown fox jumps over the lazy dog. 0123456789 ABCDEFGHIJKLMNOPQRSTUVW\r\n";
     const int n = 300, len = sizeof line - 1;
-    /* 1. 端末の中身だけ (画面に描かない) */
+    /* 1. 端末の内部処理だけ (画面に描かない) */
     uint32_t t0 = timer_now();
     for (int i = 0; i < n; i++)
         for (int k = 0; k < len; k++)

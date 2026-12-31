@@ -1,6 +1,6 @@
 /**
  * @file platform.c
- * @brief SE/30 の初期化と起動し直し (platform.h)
+ * @brief SE/30 の初期化と再起動 (platform.h)
  *
  * 割り込みは irq.c、VIA とタイマーは via.c、32 ビットのモードと RAM の範囲は addr32.c、ROM の起動のアイコンは romicon.c にある。
  */

@@ -6,7 +6,7 @@
 #   src/       シェル                                                      → build/woshell1440.img (1.44MB のフロッピー)
 #   MACHINE=se30  機種 (hal/<機種>)。今は se30 だけ
 #   FONT=...      端末のフォントのファイル (形式は vtermlib/assets/font/ のファイルを参照)。vtermlib のフォルダーからの相対パスで書く
-#   make test     端末の中身を PC で確認する
+#   make test     端末の内部処理を PC で確認する
 
 MACHINE ?= se30
 
@@ -113,7 +113,7 @@ $(B)/stage2.lst: $(B)/stage2.elf
 $(B)/woshell1440.img: $(HAL)/build/boot.bin $(B)/stage2.bin $(HAL)/tools/$(MACHINE)/mkfloppy.py
 	python3 -I $(HAL)/tools/$(MACHINE)/mkfloppy.py $(HAL)/build/boot.bin $(B)/stage2.bin $@ 1440
 
-# 端末の中身を PC で確認する
+# 端末の内部処理を PC で確認する
 test:
 	$(MAKE) -C $(VT) test MACHINE=$(MACHINE)
 

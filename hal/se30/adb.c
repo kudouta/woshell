@@ -7,9 +7,9 @@
  *  を参考にし、実機で確かめた):
  *   VIA1 ポート B ビット 4-5: 送受信回路への状態 (00 = コマンド, 01 = 偶数バイト, 10 = 奇数バイト, 11 = 待機)
  *   VIA1 ポート B ビット 3  : 送受信回路からの合図 (0 = 有効)。意味は状態によって変わる
- *   VIA1 シフトレジスタ     : 1 バイトずつやり取りする (クロックは送受信回路が CB1 に出す)
+ *   VIA1 シフトレジスタ     : 1 バイトずつ送受信する (クロックは送受信回路が CB1 に出す)
  *
- * 1 バイトごとにシフトレジスタ割り込みが入る。Talk の 1 回のやり取り:
+ * 1 バイトごとにシフトレジスタ割り込みが入る。Talk の 1 回の通信:
  *   1. シフトレジスタを送信にして、コマンドを書き、状態を「コマンド」
  *   2. 送り終わったら受信にして、状態を「偶数」にする
  *   3. 1 バイト受け取るごとに「偶数」と「奇数」を入れ替える。ビット 3 が 0 になったら終わり。
@@ -17,16 +17,16 @@
  *      別の機器からのサービス要求で、どちらももう 1 バイト進めてから終わる (Linux と同じ)
  *   4. 終わったら、割り込みの中ですぐ次のコマンドを送る (1 に戻る)
  * Listen は、コマンドの後も送信のまま、データを 1 バイトずつ「偶数」「奇数」を入れ替えながら送り、
- * 最後に受信に戻して「待機」にする (Linux と同じ。実機で、マウスの番地を Listen R3 で変えられた)。
+ * 最後に受信に戻して「待機」にする (Linux と同じ。実機で、マウスのアドレスを Listen R3 で変えられた)。
  *
  * 待機中の送受信回路は、最後の Talk を自分で繰り返して (自動問い合わせ)、データがあると
  * 割り込みで知らせてくる。ところが、その間にホストが新しいコマンドを送ると、回路が抱えていた
  * データは捨てられる (機器の側では取り出し済みなので、押したキーが消える)。
- * そこで Linux と同じく、やり取りの終わりにすぐ次の問い合わせを送り、待機の時間を作らない。
+ * そこで Linux と同じく、通信の終わりにすぐ次の問い合わせを送り、待機の時間を作らない。
  * それでも待機中に割り込みが来たら、自動問い合わせのデータとして 3 から受け取る
- * (1 バイト目は回路が繰り返したコマンド。どの番地のデータかは、ここからわかる)。
+ * (1 バイト目は回路が繰り返したコマンド。どのアドレスのデータかは、ここからわかる)。
  *
- * 問い合わせる機器: 起動のときに見つけた機器を番地の順に並べ、1 つに Talk R0 を送る。
+ * 問い合わせる機器: 起動のときに見つけた機器をアドレスの順に並べ、1 つに Talk R0 を送る。
  * データが返ってくる間は同じ機器に送り続け、データがないか、応答の途中でサービス要求が来たら
  * (ほかの機器がデータを持っている)、次の機器に替える。
  * adb_command のコマンドは、問い合わせの合間に 1 つずつ割り込ませる。
@@ -54,8 +54,8 @@
 
 enum { A_IDLE, A_CMD, A_SEND, A_READ };
 static volatile int state = A_IDLE;
-static uint8_t cur_cmd;             /* 今のやり取りのコマンド */
-static int cur_is_req;              /* 今のやり取りは adb_command のもの */
+static uint8_t cur_cmd;             /* 今の通信のコマンド */
+static int cur_is_req;              /* 今の通信は adb_command のもの */
 static uint8_t reply[1 + ADB_REG_MAX];  /* [0] = コマンド, [1] 以降 = データ */
 static int reply_len;
 static int no_reply;                /* 1 バイト目で「応答なし」だった */
@@ -66,8 +66,8 @@ volatile uint32_t adb_activity;     /* 割り込みのたびに増える (止ま
 static struct adb_device devices[ADB_ADDRS];
 static adb_handler handlers[ADB_ADDRS];
 static volatile struct adb_stats stats;
-static volatile int poll_addr;      /* 問い合わせる番地 (0 = 問い合わせない) */
-static uint16_t poll_mask;          /* 問い合わせる番地の一覧 (ビット = 番地) */
+static volatile int poll_addr;      /* 問い合わせるアドレス (0 = 問い合わせない) */
+static uint16_t poll_mask;          /* 問い合わせるアドレスの一覧 (ビット = アドレス) */
 static int started;
 
 /* adb_command の受け渡し。呼んだ側が時間切れであきらめても、割り込みは自分の場所にだけ書く */
@@ -118,7 +118,7 @@ static void send_cmd(uint8_t cmd, int is_req)
     stats.commands++;
 }
 
-/* 次のやり取りを始める: 待っているコマンドがあればそれ、なければ問い合わせ (割り込みをマスクして呼ぶ) */
+/* 次の通信を始める: 待っているコマンドがあればそれ、なければ問い合わせ (割り込みをマスクして呼ぶ) */
 static void begin_next(void)
 {
     if (req_pending) {
@@ -140,7 +140,7 @@ static void finish_request(int result)
     done_seq = cur_seq;
 }
 
-/* 問い合わせる番地を、一覧の次の機器に替える */
+/* 問い合わせるアドレスを、一覧の次の機器に替える */
 static void next_poll_addr(void)
 {
     if (!poll_mask)
@@ -165,7 +165,7 @@ static void start_reading(uint8_t first)
     state = A_READ;
 }
 
-/* Talk の応答を受け取り終えた: 渡す先に渡し、次のやり取りを始める */
+/* Talk の応答を受け取り終えた: 渡す先に渡し、次の通信を始める */
 static void finish_reply(void)
 {
     const int len = no_reply ? 0 : reply_len - 1;
@@ -313,7 +313,7 @@ int adb_command(uint8_t cmd, const uint8_t *out, int out_len, uint8_t *in)
     return r;
 }
 
-/* 問い合わせる番地の一覧を作り直す。キーボードの番地は、見つからなくても入れておく
+/* 問い合わせるアドレスの一覧を作り直す。キーボードのアドレスは、見つからなくても入れておく
    (探すのに失敗してもキーボードが使えるように) */
 static void set_poll_list(void)
 {

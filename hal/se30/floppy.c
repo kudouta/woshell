@@ -2,7 +2,7 @@
  * @file floppy.c
  * @brief SE/30 の SWIM と Apple の 3.5 インチドライブ (floppy.h。調査用)
  *
- * 出典 (MAME のソースは使っていない):
+ * 出典:
  *   - SWIM: Apple の社内資料 "SWIM Chip User's Reference" Rev 1.5 (1988)。
  *     https://archive.org/details/SWIMDesignDocs にある。IWM モードの 16 本の線、状態のバイト、
  *     ISM モードのレジスターと、ISM から IWM への戻し方はこれによる。
