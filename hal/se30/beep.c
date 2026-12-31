@@ -8,6 +8,7 @@
  */
 #include "beep.h"
 #include "asc.h"
+#include "pcm.h"
 
 #define RATE     (22254u)               /* 1 秒のサンプル数 */
 #define VOLUME   (5)                    /* スピーカーへの音量 (0-7) */
@@ -56,8 +57,11 @@ void beep_play(int hz, int ms)
 {
     if (hz <= 0 || ms <= 0)
         return;
+    if (pcm_playing())
+        return;                         /* 録音した音を鳴らしている間は、ベルを鳴らさない */
+    pcm_stop();
     left = 0;                           /* 割り込みの中で途中の値を使わないよう、先に止める */
-    step = (uint32_t)(((uint64_t)hz << 32) / RATE);
+    step = asc_fraction((uint32_t)hz % RATE, RATE);
     phase = 0;
     left = (uint32_t)ms * RATE / 1000;
 }

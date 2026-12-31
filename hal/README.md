@@ -27,6 +27,7 @@ make                # 上の 3 つを作る (ふつうは woshell や vtermlib �
 | `adb.h` | ADB のバス（機器の一覧、Talk / Listen などのコマンド）。アドレスごとに、R0 を受け取る関数を登録できる。キーボードとマウス以外の機器も、アドレスを指定して扱える |
 | `timer.h` | 1 秒に `TIMER_HZ` 回増える、32 ビットのカウンター |
 | `beep.h` | 短い音（ベル）を鳴らす |
+| `pcm.h` | RAM にある録音した音（PCM）を鳴らす |
 | `trap.h` | 例外（バスエラーなど）や割り込みボタンのあとで、`trap_catch` を呼んだ場所へ戻るしくみ（setjmp / longjmp と同じ考え方） |
 | `serial.h` | シリアルポート |
 | `rtc.h` | 電池で動く時計（RTC）と PRAM |
@@ -66,7 +67,7 @@ SE/30 のハードウェアの値（アドレス、ビット、クロック、�
 | `adb.c`、`adb_hw.h` | ADB のバス。機器を探し、見つけた機器に順に問い合わせ、受け取った R0 を、そのアドレスに登録された関数に渡す。`adb_command` のコマンドは、問い合わせの合間に送る（理由は `se30/HARDWARE.md` の「ADB」） |
 | `keyboard.c` | ADB のキーボード（アドレス 2）のキーコードから文字への変換（US 配列、キーの繰り返し） |
 | `mouse.c` | ADB のマウス（アドレス 3）の動きとボタン |
-| `asc.c`、`asc.h`、`beep.c` | ASC（Apple Sound Chip）を FIFO のモードで使い、垂直同期の割り込みで FIFO に補充して、ベルの音を出す |
+| `asc.c`、`asc.h`、`beep.c`、`pcm.c` | ASC（Apple Sound Chip）を FIFO のモードで使い、垂直同期の割り込みで FIFO に補充して、ベル（`beep.c`）と録音した音（`pcm.c`）を出す |
 | `serial.c` | SCC（Z85C30）のシリアル。受信も送信も、バッファーと割り込みで処理する |
 | `rtc.c` | 電池で動く時計（RTC。秒のカウンター）と PRAM（256 バイト） |
 | `floppy.c` | SWIM を IWM モードにして、ドライブのレジスターの状態を読み、コマンドを送る（出典は `se30/HARDWARE.md` の「SWIM」と、ファイルの先頭のコメント） |

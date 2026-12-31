@@ -265,6 +265,28 @@ int cmd_cat(const char *path);
 int cmd_load(const char *path, uint32_t addr);
 
 /**
+ * @brief 音量 (WAV とベル) を出す、または変える
+ * @param volume 1 から 7 (0 なら変えない)
+ * @return 今の音量
+ */
+int cmd_vol(int volume);
+
+/**
+ * @brief WAV のファイルを RAM に読み込んで鳴らす。終わるか、キーが押されるまで戻らない
+ * @param path ファイル (PCM の 8、16、24 ビット。モノラルかステレオ)
+ * @param addr 読み込む先のアドレス (0 なら、空いている RAM のうち、いちばん大きい範囲の先頭)
+ * @return 0。失敗したら負の数
+ */
+int cmd_wav(const char *path, uint32_t addr);
+
+/**
+ * @brief RAM に読み込んである WAV を鳴らす。終わるか、キーが押されるまで戻らない
+ * @param addr WAV の先頭のアドレス
+ * @return 0。失敗したら負の数
+ */
+int cmd_wavmem(uint32_t addr);
+
+/**
  * @brief ADB の機器の一覧 (アドレス、種類、R3、受け取った R0 の数と最後の値) と、バスの回数を出す
  * @return 見つかった機器の数
  */

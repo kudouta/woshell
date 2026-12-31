@@ -17,6 +17,8 @@
 #include "platform.h"
 #include "rtc.h"
 #include "beep.h"
+#include "pcm.h"
+#include "wav.h"
 #include "cpu.h"
 #include "serial.h"
 #include "floppy.h"
@@ -62,6 +64,9 @@ static const struct { const char *usage, *text; } help_items[] = {
     { "ls [\"folder\"]",          "list files" },
     { "cat \"file\"",             "show a text file (key = stop)" },
     { "load \"file\", addr",      "read a file into RAM (returns its size)" },
+    { "wav \"file\"[, addr]",     "load a WAV file and play it (key = stop)" },
+    { "vol [1-7]",                "show or set the sound volume" },
+    { "wavmem addr",              "play a WAV file already in RAM (key = stop)" },
     { "adb",                      "ADB devices, their last R0 data and bus counts" },
     { "adbscan",                  "look for ADB devices again (Talk R3 to 1-15)" },
     { "adbtalk addr,reg",         "send Talk and show the reply" },
@@ -915,6 +920,7 @@ int cmd_load(const char *path, uint32_t addr)
         printf("load \"file\", addr\n");
         return -(int)FR_INVALID_NAME;
     }
+    pcm_stop();                         /* 鳴らしている音を書き換えないように */
     int err = fat_begin();
     if (err)
         return err;
@@ -938,6 +944,88 @@ int cmd_load(const char *path, uint32_t addr)
     printf("%u bytes to 0x%08x in %u ms (%u KB/s)\n", n, (unsigned)addr, (unsigned)ms,
            ms ? (unsigned)((uint64_t)n * 1000u / 1024u / ms) : 0u);
     return (int)n;
+}
+
+/* ---- 録音した音 ---- */
+
+/* 空いている RAM の範囲のうち、いちばん大きいものの先頭 */
+static uint32_t ram_largest(void)
+{
+    uint32_t base, size, best = 0, best_size = 0;
+    heap_start();
+    for (int i = 0; platform_ram_region(i, &base, &size); i++) {
+        if (heap_next > base && heap_next - base < size) {      /* プログラムと malloc で取った所を除く */
+            size -= heap_next - base;
+            base = heap_next;
+        }
+        if (size > best_size) {
+            best = base;
+            best_size = size;
+        }
+    }
+    return best;
+}
+
+/* addr から size バイトの WAV を、終わるかキーが押されるまで鳴らす */
+static int wav_play(uint32_t addr, uint32_t size)
+{
+    struct pcm w;
+    const int err = wav_parse((const uint8_t *)addr, size, &w);
+    if (err) {
+        printf(err == WAV_ERR_UNSUPPORTED ? "unsupported WAV (PCM 8/16/24 bit, 1-2 channels only)\n"
+                                          : "not a WAV file\n");
+        return err;
+    }
+    const uint32_t tenths = (uint32_t)((uint64_t)w.frames * 10u / w.rate);
+    printf("%u Hz, %d bit, %s, %u.%u s. +/- = volume, other key = stop\n", (unsigned)w.rate, w.bits,
+           w.channels == 2 ? "stereo" : "mono", (unsigned)(tenths / 10), (unsigned)(tenths % 10));
+    console_flush();
+    pcm_play(&w);
+    int stopped = 0;
+    while (pcm_playing() && !stopped) {
+        const int c = keyboard_getc();
+        if (c == '+' || c == '=' || c == '-') {
+            pcm_set_volume(pcm_volume() + (c == '-' ? -1 : 1));
+            printf("volume %d\n", pcm_volume());
+            console_flush();
+        } else if (c >= 0) {
+            stopped = 1;
+        }
+    }
+    pcm_stop();
+    printf("%sunderruns %u, refill max %u us\n", stopped ? "stopped. " : "", (unsigned)pcm_underruns(),
+           (unsigned)pcm_max_us());
+    return 0;
+}
+
+int cmd_vol(int volume)
+{
+    if (volume)                         /* 引数を省略すると 0 になる */
+        pcm_set_volume(volume);
+    printf("volume %d (1-%d)\n", pcm_volume(), PCM_VOLUME_MAX);
+    return pcm_volume();
+}
+
+int cmd_wav(const char *path, uint32_t addr)
+{
+    if (!path) {
+        printf("wav \"file\"[, addr]\n");
+        return -(int)FR_INVALID_NAME;
+    }
+    if (!addr)
+        addr = ram_largest();
+    const int n = cmd_load(path, addr);
+    return n < 0 ? n : wav_play(addr, (uint32_t)n);
+}
+
+int cmd_wavmem(uint32_t addr)
+{
+    const uint32_t room = ram_room(addr);
+    if (!room) {
+        printf("0x%08x is not free RAM (see mem)\n", (unsigned)addr);
+        return WAV_ERR_FORMAT;
+    }
+    return wav_play(addr, room);
 }
 
 /* ---- ADB (調査用) ---- */

@@ -7,12 +7,13 @@
 #   src/       シェル                                                      → build/woshell1440.img (1.44MB のフロッピー)
 #   MACHINE=se30  機種 (hal/<機種>)。今は se30 だけ
 #   FONT=...      端末のフォントのファイル (形式は vtermlib/assets/font/ のファイルを参照)。vtermlib のフォルダーからの相対パスで書く
-#   make test     端末の内部処理を PC で確認する
+#   make test     端末の内部処理と WAV の読み取りを PC で確認する
 
 MACHINE ?= se30
 
 CROSS   ?= m68k-linux-gnu-
 CC      := $(CROSS)gcc
+HOSTCC  ?= gcc
 OBJCOPY := $(CROSS)objcopy
 OBJDUMP := $(CROSS)objdump
 NM      := $(CROSS)nm
@@ -38,7 +39,7 @@ CFLAGS  := -m68030 -m68881 -O2 -g -std=gnu11 -Wall -Wextra \
 LDFLAGS := -nostdlib -static -no-pie -Wl,--build-id=none \
            -Wl,--defsym=LOAD_ADDR=$(LOAD_ADDR)
 
-OBJS    := $(addprefix $(B)/obj/,main.o console.o shell.o cmds.o disk.o ff.o ffunicode.o)
+OBJS    := $(addprefix $(B)/obj/,main.o console.o shell.o cmds.o disk.o wav.o ff.o ffunicode.o)
 HEADERS := $(wildcard src/*.h $(VT)/src/*.h $(HAL)/include/*.h $(HAL)/$(MACHINE)/*.h $(LIBC)/src/*.h $(FATFS)/*.h)
 
 # 下位のレイヤーが作るもの
@@ -119,9 +120,15 @@ $(B)/stage2.lst: $(B)/stage2.elf
 $(B)/woshell1440.img: $(HAL)/build/boot.bin $(B)/stage2.bin $(HAL)/tools/$(MACHINE)/mkfloppy.py
 	python3 -I $(HAL)/tools/$(MACHINE)/mkfloppy.py $(HAL)/build/boot.bin $(B)/stage2.bin $@ 1440
 
-# 端末の内部処理を PC で確認する
-test:
+# 端末の内部処理と WAV の読み取りを PC で確認する
+test: $(B)/host/test_wav
 	$(MAKE) -C $(VT) test MACHINE=$(MACHINE)
+	$(B)/host/test_wav
+
+$(B)/host/test_wav: tests/test_wav.c src/wav.c src/wav.h $(HAL)/include/pcm.h
+	@mkdir -p $(@D)
+	$(HOSTCC) -O1 -g -std=gnu11 -Wall -Wextra -fsanitize=address,undefined -Isrc -I$(HAL)/include \
+	    -o $@ tests/test_wav.c src/wav.c
 
 clean:
 	rm -rf $(B)

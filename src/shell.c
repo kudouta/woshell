@@ -24,6 +24,7 @@
 #include "fmt.h"
 #include "symtab.h"
 #include "trap.h"
+#include "pcm.h"
 
 #define PROMPT     "-> "
 #define LINE_MAX   (CONSOLE_COLS - 4)  /* 1 行に収まる長さ (行をまたぐ編集はしない。81 文字) */
@@ -815,6 +816,7 @@ void shell_exec(const char *line)
         if (ti.has_addr)
             printf("\n  address 0x%08x", (unsigned)ti.addr);   /* 1 行に収まらないので次の行に */
         console_putc('\n');
+        pcm_stop();                     /* 鳴らしている途中で止められたら、音も止める */
         return;
     }
     next();

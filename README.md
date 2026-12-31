@@ -49,7 +49,7 @@ Windows 11 の WSL（Ubuntu 22.04 以降）で確認しています。Linux の 
 そのほかのターゲット：
 
 ```
-wsl make test           # 端末ライブラリー (vtermlib) を PC で確認
+wsl make test           # 端末ライブラリー (vtermlib) と WAV の読み取りを PC で確認
 wsl make clean          # build/ と、hal、vtermlib、libc の build/ を消す
 wsl make -C vtermlib    # 端末デモ vtermlib/build/vterm1440.img を生成
 ```
@@ -123,6 +123,7 @@ mame macse30 -printer null_modem -bitb1 socket.127.0.0.1:2333 -modem null_modem 
 | 32 ビットのモードでの起動 | 2026-12-31、`v0.3.1` の直前のビルドで確認。起動メッセージに `RAM 20480 KB` と出る。`mem`、`mode32`、`ramscan`、`scrbench`、`irqs`、`date`、`fd`、`mouse`、`reboot`（2 回）と、`$0400 0000` の読み書きが動く。`scrbench` は、画面全体の読み出し 17.7ms、書き込み 12.2ms、移動 22.3ms（334 行）で、24 ビットのときとほぼ同じ。`printf` のスクロールは、シリアルに 115200bps で出しながら 29 行/秒 |
 | SCSI（`scsi`、`scsipart`、`scsiread`） | 2027-01-01、`v0.3.1` のあとのビルドで、540MB の SCSI ディスクのエミュレーター（ID 1）をつないで確認。機器の名前と容量、パーティションの一覧、最初と最後のブロックを読める。1MB を `$0400 0000` へ読み込む速さは 198KB/s |
 | FAT のファイル（`mount`、`ls`、`cat`、`load`） | 2027-01-01、`v0.3.1` のあとのビルドで、FAT32 と FAT16（どちらも 64MB）のテスト用のディスクを確認。ファイルの一覧とテキストの表示が動き、999,999 バイトのファイルを `$0400 0000` へ末尾まで正しく読み込める。速さは、1 クラスターが 8KB のディスクで 184KB/s、512 バイトのディスクで 85KB/s。HFS のディスクを `mount` すると `no FAT volume` を出して終わる |
+| WAV の再生（`wav`、`wavmem`、`vol`） | 2027-01-01、`v0.3.1` のあとのビルドで確認。22,050Hz（8 ビットのモノラル、16 ビットのステレオ）と 44,100Hz（16 ビットのステレオ）の WAV を、補充の遅れなしで再生できる。8,000Hz（16 ビット）と 48,000Hz（24 ビット）のモノラルの WAV も鳴る。60 秒の WAV も途切れなく鳴る。音量を変えられる |
 
 **まだ確認していないこと、うまく動かないこと**
 
@@ -176,6 +177,7 @@ libc/      -> libc.a                        自前の小さな C ライブラリ
 | `hal/` | インターフェースのヘッダー（`hal/include`）、SE/30 の実装（`hal/se30`）、68030 の部分（`hal/m68030`）、フロッピーイメージを作って書き込むツール（`hal/tools/se30`）。くわしくは `hal/README.md` を見てください |
 | `libc/` | `memcpy` / `memset`（GCC が呼び出しを生成するので必要）、`memcmp` / `strchr`、`printf` / `sprintf`。くわしくは `libc/README.md` を見てください |
 | `third_party/fatfs/` | FAT のファイルシステムのライブラリー FatFs（ChaN 作、読み出し専用の設定）。くわしくは `third_party/fatfs/README.md` を見てください |
+| `tests/` | PC で動かすテスト（`make test`）。端末のテストは `vtermlib/tests/` |
 | `tools/common/` | `mksymtab.py`（シンボルテーブルを作る）、`serterm.py`（MAME のシリアルにつなぐ端末） |
 | `macse30.ini`、`ui.ini` | MAME の設定。このフォルダーに置き、中のパスはこのフォルダーからの相対パスで書く |
 
