@@ -211,7 +211,30 @@ int cmd_fdwatch(int drive, int reg);
 int cmd_fdeject(int drive, int us);
 
 /**
- * @brief ADB の機器の一覧 (番地、種類、R3、受け取った R0 の数と最後の値) と、バスの回数を出す
+ * @brief SCSI の機器の一覧 (ID 0-6 の種類、名前、容量) を出す
+ * @return 見つけた機器の数
+ */
+int cmd_scsi(void);
+
+/**
+ * @brief SCSI のディスクのブロックを読む (ディスクには書かない)
+ * @param id    機器の ID (0-6)
+ * @param block 最初のブロックの番号
+ * @param n     ブロックの数 (0 なら 1)
+ * @param addr  読み込む先のアドレス。0 なら、読んだ内容を画面に出すだけ
+ * @return 読んだバイト数。失敗したら SCSI_ERR_* (負の数)
+ */
+int cmd_scsiread(int id, uint32_t block, uint32_t n, uint32_t addr);
+
+/**
+ * @brief SCSI のディスクのパーティションの一覧 (Apple のパーティションマップ) を出す
+ * @param id 機器の ID (0-6)
+ * @return パーティションの数。失敗したら SCSI_ERR_* (負の数)
+ */
+int cmd_scsipart(int id);
+
+/**
+ * @brief ADB の機器の一覧 (アドレス、種類、R3、受け取った R0 の数と最後の値) と、バスの回数を出す
  * @return 見つかった機器の数
  */
 int cmd_adb(void);

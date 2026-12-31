@@ -20,6 +20,7 @@
 #include "cpu.h"
 #include "serial.h"
 #include "floppy.h"
+#include "scsi.h"
 #include "adb.h"
 #include "mouse.h"
 #include "version.h"                    /* build/version.h (Makefile が VERSION と git から作る) */
@@ -52,6 +53,9 @@ static const struct { const char *usage, *text; } help_items[] = {
     { "fdseek drive,track[,us]",  "move the head to a track (0-79) via track 0 (us: extra wait per step)" },
     { "fdwatch drive,reg",        "show changes of one drive register (key = stop)" },
     { "fdeject [drive[,us]]",     "eject the disk and wait until it is out (max 2 s)" },
+    { "scsi",                     "list SCSI devices (ID 0-6)" },
+    { "scsipart id",              "list the Apple partitions of a SCSI disk" },
+    { "scsiread id,blk[,n[,addr]]", "show n blocks of a SCSI disk, or read them to addr" },
     { "adb",                      "ADB devices, their last R0 data and bus counts" },
     { "adbscan",                  "look for ADB devices again (Talk R3 to 1-15)" },
     { "adbtalk addr,reg",         "send Talk and show the reply" },
@@ -558,6 +562,184 @@ int cmd_fdeject(int drive, int us)
     }
     printf("drive %d: ejected (%u ms)\n", drive, ms);
     return 0;
+}
+
+/* ---- SCSI (読み出しだけ) ---- */
+
+static uint8_t scsi_buf[4096] __attribute__((aligned(16)));
+
+/* 失敗の内容を出して、err をそのまま返す */
+static int scsi_report(int id, int err)
+{
+    printf("SCSI %d: %s", id, scsi_error_name(err));
+    if (err == SCSI_ERR_STATUS) {
+        const struct scsi_sense_info *s = scsi_sense();
+        printf(" (status %02x, sense %x/%02x/%02x)", s->status, s->key, s->asc, s->ascq);
+    }
+    printf("\n");
+    return err;
+}
+
+static const char *scsi_type_name(int type)
+{
+    switch (type) {
+    case 0:  return "disk";
+    case 1:  return "tape";
+    case 3:  return "processor";
+    case 5:  return "CD-ROM";
+    case 7:  return "optical";
+    default: return "other";
+    }
+}
+
+int cmd_scsi(void)
+{
+    int found = 0;
+    scsi_init();
+    for (int id = 0; id < SCSI_IDS; id++) {
+        struct scsi_inquiry_info info;
+        int err = scsi_inquiry(id, &info);
+        if (err == SCSI_ERR_SELECT)
+            continue;
+        if (err) {
+            scsi_report(id, err);
+            continue;
+        }
+        found++;
+        printf("%d  %-9s  %-8s %-16s %-4s", id, scsi_type_name(info.type), info.vendor, info.product, info.revision);
+        uint32_t blocks, size;
+        if (info.type == 0 || info.type == 5 || info.type == 7) {
+            err = scsi_capacity(id, &blocks, &size);
+            if (err)
+                printf("  (%s)", err == SCSI_ERR_STATUS && scsi_sense()->key == 2 ? "no disc" : scsi_error_name(err));
+            else
+                printf("  %u x %u bytes (%u MB)", (unsigned)blocks, (unsigned)size,
+                       (unsigned)((uint64_t)blocks * size >> 20));
+        }
+        printf("\n");
+        console_flush();
+    }
+    if (!found)
+        printf("no SCSI devices\n");
+    return found;
+}
+
+/* addr から len バイトが、プログラムやローメモリに重ならず、1 つの RAM の範囲に入っているか */
+static int scsi_dest_ok(uint32_t addr, uint32_t len)
+{
+    uint32_t base, size;
+    if (addr < (uint32_t)__stack_top)
+        return 0;
+    for (int i = 0; platform_ram_region(i, &base, &size); i++)
+        if (addr >= base && addr - base < size && len <= size - (addr - base))
+            return 1;
+    return 0;
+}
+
+int cmd_scsiread(int id, uint32_t block, uint32_t n, uint32_t addr)
+{
+    uint32_t blocks, size;
+    if (!n)
+        n = 1;
+    scsi_init();
+    int err = scsi_capacity(id, &blocks, &size);
+    if (err)
+        return scsi_report(id, err);
+    if (block >= blocks || n > blocks - block) {
+        printf("SCSI %d has blocks 0-%u\n", id, (unsigned)(blocks - 1));
+        return SCSI_ERR_ARG;
+    }
+    if (size > sizeof scsi_buf || (uint64_t)n * size > 0x40000000u) {
+        printf("too large\n");
+        return SCSI_ERR_ARG;
+    }
+    const uint32_t len = n * size;
+    if (addr) {
+        if (!scsi_dest_ok(addr, len)) {
+            printf("0x%08x + %u bytes is not free RAM (see mem)\n", (unsigned)addr, (unsigned)len);
+            return SCSI_ERR_ARG;
+        }
+        const uint32_t t0 = timer_now();
+        err = scsi_read(id, block, n, size, (void *)addr);
+        const uint32_t ms = to_ms(timer_now() - t0);
+        if (err)
+            return scsi_report(id, err);
+        printf("%u bytes to 0x%08x in %u ms (%u KB/s)\n", (unsigned)len, (unsigned)addr, (unsigned)ms,
+               ms ? (unsigned)((uint64_t)len * 1000u / 1024u / ms) : 0u);
+        return (int)len;
+    }
+    for (uint32_t i = 0; i < n; i++) {
+        err = scsi_read(id, block + i, 1, size, scsi_buf);
+        if (err)
+            return scsi_report(id, err);
+        printf("block %u\n", (unsigned)(block + i));
+        for (uint32_t off = 0; off < size; off += 16) {
+            printf("%03x ", (unsigned)off);
+            for (int j = 0; j < 16; j++)
+                printf(" %02x", scsi_buf[off + j]);
+            printf("  ");
+            for (int j = 0; j < 16; j++) {
+                const uint8_t c = scsi_buf[off + j];
+                printf("%c", c >= 0x20 && c < 0x7F ? c : '.');
+            }
+            printf("\n");
+        }
+        console_flush();
+    }
+    return (int)len;
+}
+
+/* Apple のパーティションマップ (Inside Macintosh の Partition Map)。ブロックは 512 バイト */
+struct apple_partition {
+    uint16_t sig;               /* 'PM' */
+    uint16_t pad;
+    uint32_t map_blocks;        /* マップの項目の数 */
+    uint32_t start, count;      /* 最初のブロックと、ブロックの数 */
+    char name[32], type[32];    /* 名前と種類 (32 文字に足りなければ 0 で終わる) */
+};
+#define APPLE_PM_SIG (0x504D)
+
+int cmd_scsipart(int id)
+{
+    uint32_t blocks, size;
+    scsi_init();
+    int err = scsi_capacity(id, &blocks, &size);
+    if (err)
+        return scsi_report(id, err);
+    if (size > sizeof scsi_buf) {
+        printf("too large\n");
+        return SCSI_ERR_ARG;
+    }
+    uint32_t total = 1;
+    for (uint32_t i = 1; i <= total && i < blocks; i++) {
+        /* CD-ROM などでブロックが 512 バイトより大きくても、マップは 512 バイトごとに並ぶ */
+        const uint32_t pos = i * 512;
+        err = scsi_read(id, pos / size, 1, size, scsi_buf);
+        if (err)
+            return scsi_report(id, err);
+        const struct apple_partition *const e = (const struct apple_partition *)(scsi_buf + pos % size);
+        if (e->sig != APPLE_PM_SIG) {
+            if (i == 1) {
+                printf("SCSI %d: no Apple partition map\n", id);
+                return 0;
+            }
+            printf("entry %u is broken\n", (unsigned)i);
+            return (int)(i - 1);
+        }
+        if (i == 1) {
+            total = e->map_blocks < 64 ? e->map_blocks : 64;
+            printf("    start      blocks     KB         type                  name\n");
+        }
+        char name[33], type[33];
+        for (int j = 0; j < 32; j++) {
+            name[j] = e->name[j];
+            type[j] = e->type[j];
+        }
+        name[32] = type[32] = 0;
+        printf("%2u  %-10u %-10u %-10u %-21s %s\n", (unsigned)i, (unsigned)e->start, (unsigned)e->count,
+               (unsigned)(e->count / 2), type, name);
+    }
+    return (int)total;
 }
 
 /* ---- ADB (調査用) ---- */
