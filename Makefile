@@ -8,7 +8,7 @@
 #   MACHINE=se30  機種 (hal/<機種>)。今は se30 だけ
 #   FONT=...      端末のフォントのファイル (形式は vtermlib/assets/font/ のファイルを参照)。vtermlib のフォルダーからの相対パスで書く
 #   KEYBOARD=us   起動したときのキーボードの配列 (us か jis)
-#   make test     端末の内部処理と WAV の読み取りを PC で確認する
+#   make test     端末の内部処理、WAV の読み取り、名前の補完を PC で確認する
 
 MACHINE ?= se30
 KEYBOARD ?= us
@@ -41,7 +41,7 @@ CFLAGS  := -m68030 -m68881 -O2 -g -std=gnu11 -Wall -Wextra \
 LDFLAGS := -nostdlib -static -no-pie -Wl,--build-id=none \
            -Wl,--defsym=LOAD_ADDR=$(LOAD_ADDR)
 
-OBJS    := $(addprefix $(B)/obj/,main.o console.o shell.o cmds.o disk.o wav.o ff.o ffunicode.o)
+OBJS    := $(addprefix $(B)/obj/,main.o console.o shell.o complete.o help.o cmds.o disk.o wav.o ff.o ffunicode.o)
 HEADERS := $(wildcard src/*.h $(VT)/src/*.h $(HAL)/include/*.h $(HAL)/$(MACHINE)/*.h $(LIBC)/src/*.h $(FATFS)/*.h)
 
 # 下位のレイヤーが作るもの
@@ -53,7 +53,7 @@ CRT0     := $(HAL)/build/crt0.o
 LIBS     := -L$(VT)/build -L$(HAL)/build -lvterm -l$(MACHINE) $(LIBC_OUT) -lgcc
 LD_SCRIPT := $(HAL)/$(MACHINE)/stage2.ld
 
-all: $(B)/woshell1440.img $(B)/stage2.lst
+all: $(B)/checkhelp.ok $(B)/woshell1440.img $(B)/stage2.lst
 
 # ---- 下位のレイヤー ----
 # いつも下位のレイヤーの make を呼ぶ。中で何も変わらなければ、ファイルの更新日時は変わらず、作り直しも起きない
@@ -83,6 +83,12 @@ $(B)/version.h: FORCE
 		'$(VERSION)' '$(GIT_DESC)' '$(if $(filter jis,$(KEYBOARD)),KEYBOARD_LAYOUT_JIS,KEYBOARD_LAYOUT_US)' > $@.tmp
 	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; fi
 $(B)/obj/cmds.o $(B)/obj/main.o: $(B)/version.h
+
+# コマンドの登録漏れ (help と README) を調べる
+$(B)/checkhelp.ok: tools/common/checkhelp.py src/cmds.h src/help.c src/README.md
+	@mkdir -p $(@D)
+	python3 -I tools/common/checkhelp.py src/cmds.h src/help.c src/README.md
+	@touch $@
 
 # ---- シンボルテーブル (関数や変数を名前で呼ぶため) ----
 # シンボルテーブルを入れると大きさが変わってアドレスがずれるので、3 回リンクする:
@@ -123,10 +129,16 @@ $(B)/stage2.lst: $(B)/stage2.elf
 $(B)/woshell1440.img: $(HAL)/build/boot.bin $(B)/stage2.bin $(HAL)/tools/$(MACHINE)/mkfloppy.py
 	python3 -I $(HAL)/tools/$(MACHINE)/mkfloppy.py $(HAL)/build/boot.bin $(B)/stage2.bin $@ 1440
 
-# 端末の内部処理と WAV の読み取りを PC で確認する
-test: $(B)/host/test_wav
+# 端末の内部処理、WAV の読み取り、名前の補完を PC で確認する
+test: $(B)/host/test_wav $(B)/host/test_complete
 	$(MAKE) -C $(VT) test MACHINE=$(MACHINE)
 	$(B)/host/test_wav
+	$(B)/host/test_complete
+
+$(B)/host/test_complete: tests/test_complete.c src/complete.c src/complete.h
+	@mkdir -p $(@D)
+	$(HOSTCC) -O1 -g -std=gnu11 -Wall -Wextra -fsanitize=address,undefined -Isrc \
+	    -o $@ tests/test_complete.c src/complete.c
 
 $(B)/host/test_wav: tests/test_wav.c src/wav.c src/wav.h $(HAL)/include/pcm.h
 	@mkdir -p $(@D)

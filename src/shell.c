@@ -25,6 +25,7 @@
 #include "symtab.h"
 #include "trap.h"
 #include "pcm.h"
+#include "complete.h"
 
 #define PROMPT     "-> "
 #define LINE_MAX   (CONSOLE_COLS - 4)  /* 1 行に収まる長さ (行をまたぐ編集はしない。81 文字) */
@@ -33,6 +34,10 @@
 #define VARS_N     (64)
 #define MAX_ARGS   (10)
 #define POOL_SIZE  (8192)
+
+/* シェルの変数 */
+static struct { char name[NAME_MAX + 1]; int32_t value; } vars[VARS_N];
+static int n_vars;
 
 /* ---- 入力 ---- */
 
@@ -176,6 +181,87 @@ static void set_line(struct edit *e, const char *s)
         console_putc(e->buf[e->pos]);
 }
 
+/* プロンプトと行を書き直す (カーソルは行の先頭にあるとする) */
+static void redisplay(struct edit *e, const char *prompt)
+{
+    console_puts(prompt);
+    const int p = e->pos;
+    e->pos = 0;
+    redraw_tail(e, 0);
+    for (; e->pos < p; e->pos++)
+        console_putc(e->buf[e->pos]);
+}
+
+/* カーソルの位置に 1 文字入れる (いっぱいなら何もしない) */
+static void insert(struct edit *e, int c)
+{
+    if (e->len >= e->max)
+        return;
+    for (int i = e->len; i >= e->pos; i--)
+        e->buf[i + 1] = e->buf[i];
+    e->buf[e->pos] = (char)c;
+    e->len++;
+    console_putc(c);
+    e->pos++;
+    redraw_tail(e, 0);
+}
+
+/* 補完の候補を全部渡す。all = 0 ならコマンドとシェルの変数、1 ならプログラムの関数と変数も。
+   show = 1 なら、当てはまる名前を並べて出す */
+static void complete_scan(struct complete *c, int all, int show)
+{
+    int col = 0;
+    for (int i = 0; i < n_vars + symtab_count; i++) {
+        const int var = i < n_vars;
+        const char *name = var ? vars[i].name : symtab_table[i - n_vars].name;
+        if (!var && !all && symtab_table[i - n_vars].type != 'C')
+            continue;
+        if (!complete_add(c, name) || !show)
+            continue;
+        int n = 0;
+        while (name[n])
+            n++;
+        if (col + n >= CONSOLE_COLS) {
+            console_putc('\n');
+            col = 0;
+        }
+        printf("%s  ", name);
+        col += n + 2;
+    }
+}
+
+/* TAB: カーソルの前の名前を補完する。それ以上決まらなければ、候補を並べて出す */
+static void complete(struct edit *e, const char *prompt)
+{
+    const int start = complete_word(e->buf, e->pos);
+    if (start < 0)
+        return;
+    struct complete c;
+    int all = 0;
+    const int len = e->pos - start;
+    complete_start(&c, e->buf + start, len);
+    complete_scan(&c, all, 0);
+    if (!c.count)
+        complete_scan(&c, all = 1, 0);
+    if (!c.count)
+        return;
+    if (c.count > 1 && !c.common[len]) {
+        for (; e->pos < e->len; e->pos++)
+            console_putc(e->buf[e->pos]);
+        e->pos = start + len;
+        console_putc('\n');
+        complete_start(&c, e->buf + start, len);
+        complete_scan(&c, all, 1);
+        console_putc('\n');
+        redisplay(e, prompt);
+        return;
+    }
+    for (int i = len; c.common[i]; i++)
+        insert(e, c.common[i]);
+    if (c.count == 1 && start == 0 && e->pos == e->len)
+        insert(e, ' ');                 /* 続けて引数を打てるように */
+}
+
 int shell_readline(const char *prompt, char *buf, int max, int use_hist)
 {
     struct edit e = { buf, 0, 0, max };
@@ -247,16 +333,14 @@ int shell_readline(const char *prompt, char *buf, int max, int use_hist)
             redraw_tail(&e, n);
             break;
         }
-        case 12: {                      /* Control-L: 画面を消して書き直す */
+        case 12:                        /* Control-L: 画面を消して書き直す */
             console_clear();
-            console_puts(prompt);
-            const int p = e.pos;
-            e.pos = 0;
-            redraw_tail(&e, 0);
-            for (; e.pos < p; e.pos++)
-                console_putc(buf[e.pos]);
+            redisplay(&e, prompt);
             break;
-        }
+        case '\t':
+            if (use_hist)
+                complete(&e, prompt);
+            break;
         case KEYBOARD_UP: case 16:           /* Control-P: 前の履歴 */
             if (use_hist && hpos > 0 && hpos > hist_n - HIST_N) {
                 if (hpos == hist_n) {
@@ -274,24 +358,14 @@ int shell_readline(const char *prompt, char *buf, int max, int use_hist)
             }
             break;
         default:
-            if (c >= 0x20 && c <= 0x7E && e.len < e.max) {
-                for (int i = e.len; i >= e.pos; i--)
-                    buf[i + 1] = buf[i];
-                buf[e.pos] = (char)c;
-                e.len++;
-                console_putc(c);
-                e.pos++;
-                redraw_tail(&e, 0);
-            }
+            if (c >= 0x20 && c <= 0x7E)
+                insert(&e, c);
             break;
         }
     }
 }
 
 /* ---- 変数と文字列 ---- */
-
-static struct { char name[NAME_MAX + 1]; int32_t value; } vars[VARS_N];
-static int n_vars;
 
 void shell_vars(void)
 {
@@ -327,7 +401,7 @@ static void str_copy(char *d, const char *s, int max)
     d[i] = 0;
 }
 
-static const struct symtab_entry *sym_find(const char *name)
+const struct symtab_entry *shell_sym_find(const char *name)
 {
     int lo = 0, hi = symtab_count - 1;     /* 表は名前の順に並んでいる (二分探索で引く) */
     while (lo <= hi) {
@@ -594,7 +668,7 @@ static struct val lookup(const char *name)
             return r;
         }
     }
-    const struct symtab_entry *s = sym_find(name);
+    const struct symtab_entry *s = shell_sym_find(name);
     if (s && symtab_is_func(s->type))
         return rv((int32_t)s->addr);
     if (s) {
@@ -826,7 +900,7 @@ void shell_exec(const char *line)
     }
     int32_t value;
     /* 先頭が関数の名前で、後ろが '(' でも '=' でもなければ、かっこなしの呼び出し */
-    const struct symtab_entry *fs = lx.type == T_IDENT ? sym_find(lx.name) : 0;
+    const struct symtab_entry *fs = lx.type == T_IDENT ? shell_sym_find(lx.name) : 0;
     int is_var = 0;
     for (int i = 0; fs && i < n_vars; i++)
         if (str_eq(vars[i].name, lx.name))

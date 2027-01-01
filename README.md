@@ -49,7 +49,7 @@ Windows 11 の WSL（Ubuntu 22.04 以降）で確認しています。Linux の 
 そのほかのターゲット：
 
 ```
-wsl make test           # 端末ライブラリー (vtermlib) と WAV の読み取りを PC で確認
+wsl make test           # 端末ライブラリー (vtermlib)、WAV の読み取り、名前の補完を PC で確認
 wsl make clean          # build/ と、hal、vtermlib、libc の build/ を消す
 wsl make -C vtermlib    # 端末デモ vtermlib/build/vterm1440.img を生成
 ```
@@ -180,7 +180,7 @@ libc/      -> libc.a                        自前の小さな C ライブラリ
 | `libc/` | `memcpy` / `memset`（GCC が呼び出しを生成するので必要）、`memcmp` / `strchr`、`printf` / `sprintf`。くわしくは `libc/README.md` を見てください |
 | `third_party/fatfs/` | FAT のファイルシステムのライブラリー FatFs（ChaN 作、読み出し専用の設定）。くわしくは `third_party/fatfs/README.md` を見てください |
 | `tests/` | PC で動かすテスト（`make test`）。端末のテストは `vtermlib/tests/` |
-| `tools/common/` | `mksymtab.py`（シンボルテーブルを作る）、`serterm.py`（MAME のシリアルにつなぐ端末） |
+| `tools/common/` | `mksymtab.py`（シンボルテーブルを作る）、`checkhelp.py`（コマンドの登録漏れを調べる）、`serterm.py`（MAME のシリアルにつなぐ端末） |
 | `macse30.ini`、`ui.ini` | MAME の設定。このフォルダーに置き、中のパスはこのフォルダーからの相対パスで書く |
 
 ## ソースの決まり
@@ -209,7 +209,7 @@ libc/      -> libc.a                        自前の小さな C ライブラリ
 
 **シェルのコマンド**
 - C の関数には `cmd_` の接頭辞を付けます（`cmd_help`、`cmd_d`）。
-- コマンドを足すときは、`src/cmds.c` に `cmd_名前` の関数を、`src/cmds.h` に宣言を、`src/cmds.c` の `help_items` に説明を足します。
+- コマンドを足す手順は、`src/README.md` の「コマンドを足すとき」にあります。`help` や README への登録を忘れると、`make` がエラーになります。
 
 **コメント**
 - ほかのファイルから使う関数は、ヘッダーの宣言の前に Doxygen の形（`@brief`、`@param`、`@return`）で説明を書きます。`.c` の定義には書きません（二重に書くと食い違いやすいため）。

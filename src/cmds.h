@@ -12,10 +12,11 @@
 #include <stdint.h>
 
 /**
- * @brief コマンドの一覧とキーの説明を出す
- * @return 0
+ * @brief コマンドの一覧とキーの説明、または 1 つのコマンドの説明を出す (help.c)
+ * @param func コマンドの関数のアドレス (シェルで help beep と打つと、beep のアドレスが渡る)。0 なら一覧
+ * @return 0。説明がなければ -1
  */
-int cmd_help(void);
+int cmd_help(uint32_t func);
 
 /**
  * @brief バージョン (名前とビルドの日時) を出す

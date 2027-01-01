@@ -24,11 +24,11 @@ void shell_exec(const char *line);
 int shell_getkey(void);
 
 /**
- * @brief 1 行を読む (行の編集と履歴が使える)
+ * @brief 1 行を読む (行の編集、履歴、TAB での名前の補完が使える)
  * @param prompt   最初に出す文字列
  * @param[out] buf 読んだ行 (0 で終わる)
  * @param max      読む最大の文字数 (buf は max + 1 バイト要る)
- * @param use_hist 1 なら履歴を使い、読んだ行を履歴に入れる
+ * @param use_hist 1 なら履歴と補完を使い、読んだ行を履歴に入れる
  * @return 読んだ文字数。Control-C でやめたら -1
  */
 int shell_readline(const char *prompt, char *buf, int max, int use_hist);
@@ -45,5 +45,12 @@ void shell_vars(void);
  * @return アドレスが pc 以下でいちばん近い関数のシンボル。プログラムの命令の外なら 0
  */
 const struct symtab_entry *shell_sym_near(uint32_t pc);
+
+/**
+ * @brief 名前をシンボルテーブルから探す
+ * @param name 名前
+ * @return シンボル。なければ 0
+ */
+const struct symtab_entry *shell_sym_find(const char *name);
 
 #endif
