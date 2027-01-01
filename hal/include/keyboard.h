@@ -39,4 +39,37 @@ void keyboard_init(void);
  */
 int keyboard_getc(void);
 
+/** 文字の配列 */
+enum {
+    KEYBOARD_LAYOUT_US = 1,             /**< US 配列 (起動したときの配列) */
+    KEYBOARD_LAYOUT_JIS,                /**< JIS 配列 */
+};
+
+/**
+ * @brief 文字の配列を切り替える
+ * @param id KEYBOARD_LAYOUT_ の値
+ * @return 0。知らない値なら何も変えずに -1
+ */
+int keyboard_set_layout(int id);
+
+/** @brief 今の配列 (KEYBOARD_LAYOUT_ の値) */
+int keyboard_layout(void);
+
+/** キーを押した、または離したこと */
+struct keyboard_event {
+    int code;                           /**< 機種のキーコード */
+    int up;                             /**< 1 = 離した、0 = 押した */
+    int c;                              /**< 押したときの文字 (keyboard_getc と同じ値)。文字にならなければ -1 */
+};
+
+/**
+ * @brief キーを押した、または離したことを 1 つ取り出す (待たない。調査用)
+ *
+ * keyboard_getc と同じ待ち行列から取り出すので、ここで取り出したキーは keyboard_getc では返らない。
+ * 繰り返しは作らない。
+ * @param e 結果
+ * @return 1。なければ 0
+ */
+int keyboard_get_event(struct keyboard_event *e);
+
 #endif

@@ -73,6 +73,8 @@ static const struct { const char *usage, *text; } help_items[] = {
     { "adblisten addr,reg,n,b..", "send Listen with n bytes (0-7)" },
     { "adbwatch addr",            "show R0 data from one device as it arrives (key = stop)" },
     { "mouse",                    "show mouse movement and buttons (key = stop)" },
+    { "kbd [1-2]",                "show or set the keyboard layout (1 = US, 2 = JIS)" },
+    { "kbdtest",                  "show key codes and characters (Esc = stop)" },
     { "cls",                      "clear screen" },
     { "beep [hz[,ms]]",           "sound a tone (default 880 Hz, 120 ms)" },
     { "mmu [addr]",               "show MMU and cache state, or how addr is translated" },
@@ -1138,6 +1140,46 @@ int cmd_adbwatch(int addr)
         }
     }
     return (int)n;
+}
+
+/* ---- キーボード ---- */
+
+static const char *const layout_names[] = { [KEYBOARD_LAYOUT_US] = "US (ANSI)", [KEYBOARD_LAYOUT_JIS] = "JIS" };
+
+int cmd_kbd(int layout)
+{
+    if (layout && keyboard_set_layout(layout)) {    /* 引数を省略すると 0 になる */
+        printf("kbd [1-2]   1 = US (ANSI), 2 = JIS\n");
+        return -1;
+    }
+    printf("keyboard layout %d: %s\n", keyboard_layout(), layout_names[keyboard_layout()]);
+    return keyboard_layout();
+}
+
+int cmd_kbdtest(void)
+{
+    struct keyboard_event e;
+    int n = 0;
+    printf("press keys to see their codes. Esc = stop\n");
+    console_flush();
+    do {
+        while (!keyboard_get_event(&e))
+            ;
+        printf("%02x %s", e.code, e.up ? "up" : "down");
+        if (e.c >= 0) {
+            const int ch = e.c & 0xFF;
+            if (e.c >= 0x100 && !(e.c & KEYBOARD_KP))
+                printf("  special key");
+            else if (ch > 0x20 && ch < 0x7F)
+                printf("  '%c'%s", ch, e.c & KEYBOARD_KP ? " (keypad)" : "");
+            else
+                printf("  0x%02x%s", ch, e.c & KEYBOARD_KP ? " (keypad)" : "");
+        }
+        printf("\n");
+        console_flush();
+        n += !e.up;
+    } while (e.c != 0x1B);
+    return n;
 }
 
 int cmd_mouse(void)

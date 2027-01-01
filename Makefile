@@ -7,9 +7,11 @@
 #   src/       シェル                                                      → build/woshell1440.img (1.44MB のフロッピー)
 #   MACHINE=se30  機種 (hal/<機種>)。今は se30 だけ
 #   FONT=...      端末のフォントのファイル (形式は vtermlib/assets/font/ のファイルを参照)。vtermlib のフォルダーからの相対パスで書く
+#   KEYBOARD=us   起動したときのキーボードの配列 (us か jis)
 #   make test     端末の内部処理と WAV の読み取りを PC で確認する
 
 MACHINE ?= se30
+KEYBOARD ?= us
 
 CROSS   ?= m68k-linux-gnu-
 CC      := $(CROSS)gcc
@@ -74,12 +76,13 @@ $(B)/obj/%.o: $(FATFS)/%.c $(HEADERS)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -Wno-unused-parameter -c -o $@ $<
 
-# バージョンの値を build/version.h に書く。中身が変わったときだけ書き換える (変わらなければ作り直しは起きない)
+# バージョンと、起動したときのキーボードの配列を build/version.h に書く。中身が変わったときだけ書き換える (変わらなければ作り直しは起きない)
 $(B)/version.h: FORCE
 	@mkdir -p $(@D)
-	@printf '#define WOSHELL_VERSION "%s"\n#define WOSHELL_GIT "%s"\n' '$(VERSION)' '$(GIT_DESC)' > $@.tmp
+	@printf '#define WOSHELL_VERSION "%s"\n#define WOSHELL_GIT "%s"\n#define WOSHELL_KEYBOARD %s\n' \
+		'$(VERSION)' '$(GIT_DESC)' '$(if $(filter jis,$(KEYBOARD)),KEYBOARD_LAYOUT_JIS,KEYBOARD_LAYOUT_US)' > $@.tmp
 	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; fi
-$(B)/obj/cmds.o: $(B)/version.h
+$(B)/obj/cmds.o $(B)/obj/main.o: $(B)/version.h
 
 # ---- シンボルテーブル (関数や変数を名前で呼ぶため) ----
 # シンボルテーブルを入れると大きさが変わってアドレスがずれるので、3 回リンクする:

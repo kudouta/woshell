@@ -330,6 +330,19 @@ int cmd_adbwatch(int addr);
 int cmd_mouse(void);
 
 /**
+ * @brief キーボードの配列を出す、または切り替える
+ * @param layout 1 = US、2 = JIS (0 なら変えない)
+ * @return 今の配列。知らない値なら -1
+ */
+int cmd_kbd(int layout);
+
+/**
+ * @brief 押したキーと離したキーの、キーコードと文字を出し続ける (Esc で終わり)
+ * @return 押したキーの数
+ */
+int cmd_kbdtest(void);
+
+/**
  * @brief 画面の読み出し・書き込み・ずらしの時間と、文字を流す速さを測る
  * @param lines 流す行数 (0 なら 200)
  * @return 0

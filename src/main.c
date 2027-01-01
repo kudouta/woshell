@@ -5,6 +5,7 @@
 #include "platform.h"
 #include "console.h"
 #include "keyboard.h"
+#include "version.h"                    /* WOSHELL_KEYBOARD */
 #include "serial.h"
 #include "fmt.h"
 #include "shell.h"
@@ -43,6 +44,7 @@ int main(void)
     platform_init();
     console_init();
     keyboard_init();
+    keyboard_set_layout(WOSHELL_KEYBOARD);
     beep_init();
     serial_init(SERIAL_PORT_DEFAULT, SERIAL_BAUD_DEFAULT);
 

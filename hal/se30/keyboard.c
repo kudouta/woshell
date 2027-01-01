@@ -1,19 +1,23 @@
 /**
  * @file keyboard.c
- * @brief ADB のキーコードを文字にする (keyboard.h)。US 配列
+ * @brief ADB のキーコードを文字にする (keyboard.h)。US 配列 (物理配列は ANSI) と JIS 配列
  *
  * ADB のキーボード (アドレス 2) は、押したときと離したときにキーコード (7 ビット。ビット 7 = 1 なら離した) を
  * R0 に入れて送ってくる。1 回の R0 は 2 バイトで、キー 2 つ分 (使わない方は $FF)。
  * adb.c が問い合わせて受け取った R0 を、割り込みの中で on_r0 に渡してくる。それを待ち行列に積む。
  * Caps Lock は機械的に固定されるキーで、固定したときに「押した」、外したときに「離した」が来る。
  * キーの繰り返しは ADB のキーボードにはないので、ここでタイマーを見て作る。
+ *
+ * 配列は、US の表を keymap に写し、違うキーだけを書き換えて作る。
+ * JIS のキーボードだけにあるキー ($5D ¥、$5E ろ、$5F テンキーのコンマ) のコードは、
+ * Apple の macOS の Events.h (kVK_JIS_...) による。実物のキーボードでは確かめていない。
  */
 #include "keyboard.h"
 #include "timer.h"
 #include "adb_hw.h"
 
 /* ADB のキーコード -> 文字 (Shift なし / あり)。0 = 文字にならないキー */
-static const char plain[0x80] = {
+static const char us_plain[0x80] = {
     [0x00] = 'a', [0x01] = 's', [0x02] = 'd', [0x03] = 'f', [0x04] = 'h', [0x05] = 'g',
     [0x06] = 'z', [0x07] = 'x', [0x08] = 'c', [0x09] = 'v', [0x0B] = 'b', [0x0C] = 'q',
     [0x0D] = 'w', [0x0E] = 'e', [0x0F] = 'r', [0x10] = 'y', [0x11] = 't', [0x12] = '1',
@@ -29,7 +33,7 @@ static const char plain[0x80] = {
     [0x57] = '5', [0x58] = '6', [0x59] = '7', [0x5B] = '8', [0x5C] = '9',
 };
 
-static const char shifted[0x80] = {
+static const char us_shifted[0x80] = {
     [0x00] = 'A', [0x01] = 'S', [0x02] = 'D', [0x03] = 'F', [0x04] = 'H', [0x05] = 'G',
     [0x06] = 'Z', [0x07] = 'X', [0x08] = 'C', [0x09] = 'V', [0x0B] = 'B', [0x0C] = 'Q',
     [0x0D] = 'W', [0x0E] = 'E', [0x0F] = 'R', [0x10] = 'Y', [0x11] = 'T', [0x12] = '!',
@@ -43,6 +47,43 @@ static const char shifted[0x80] = {
     [0x51] = '=', [0x52] = '0', [0x53] = '1', [0x54] = '2', [0x55] = '3', [0x56] = '4',
     [0x57] = '5', [0x58] = '6', [0x59] = '7', [0x5B] = '8', [0x5C] = '9',
 };
+
+/* JIS 配列で、US と違うキー */
+static const struct { uint8_t code; char plain, shifted; } jis_keys[] = {
+    { 0x13, '2', '"' },  { 0x16, '6', '&' },  { 0x1A, '7', '\'' }, { 0x1C, '8', '(' },
+    { 0x19, '9', ')' },  { 0x1D, '0', '0' },  { 0x1B, '-', '=' },  { 0x18, '^', '~' },
+    { 0x21, '@', '`' },  { 0x1E, '[', '{' },  { 0x29, ';', '+' },  { 0x27, ':', '*' },
+    { 0x2A, ']', '}' },
+    { 0x5D, '\\', '|' }, { 0x5E, '_', '_' },  { 0x5F, ',', ',' },
+    /* MAME には $5D と $5E のキーがないので、F13 と F14 で代わりをする (hal/tools/se30/jis.cfg) */
+    { 0x69, '\\', '|' }, { 0x6B, '\\', '_' },
+};
+
+static char keymap[2][0x80];            /* 今の配列 ([0] = Shift なし、[1] = あり) */
+static int layout;
+
+int keyboard_set_layout(int id)
+{
+    if (id != KEYBOARD_LAYOUT_US && id != KEYBOARD_LAYOUT_JIS)
+        return -1;
+    for (int i = 0; i < 0x80; i++) {
+        keymap[0][i] = us_plain[i];
+        keymap[1][i] = us_shifted[i];
+    }
+    if (id == KEYBOARD_LAYOUT_JIS) {
+        for (unsigned i = 0; i < sizeof jis_keys / sizeof jis_keys[0]; i++) {
+            keymap[0][jis_keys[i].code] = jis_keys[i].plain;
+            keymap[1][jis_keys[i].code] = jis_keys[i].shifted;
+        }
+    }
+    layout = id;
+    return 0;
+}
+
+int keyboard_layout(void)
+{
+    return layout;
+}
 
 /* 修飾キー */
 #define K_CONTROL (0x36)
@@ -123,6 +164,7 @@ static int get_event(void)
 
 void keyboard_init(void)
 {
+    keyboard_set_layout(KEYBOARD_LAYOUT_US);
     adb_set_handler(ADB_ADDR_KEYBOARD, on_r0);
     adb_start();
 }
@@ -133,7 +175,7 @@ static int translate(int code)
     int s = special(code);
     if (s >= 0)
         return s;
-    int c = (shift ? shifted : plain)[code];
+    int c = keymap[shift != 0][code];
     if (!c)
         return -1;
     if (code >= 0x41 && code <= 0x5C)   /* テンキー */
@@ -151,35 +193,44 @@ static int translate(int code)
     return c;
 }
 
-int keyboard_getc(void)
+int keyboard_get_event(struct keyboard_event *e)
 {
     adb_watchdog();
-    for (int ev; (ev = get_event()) >= 0; ) {
-        const int code = ev & 0x7F, up = ev & KEY_UP_FLAG;
-        switch (code) {
-        case K_SHIFT: case K_RSHIFT:
-            shift = !up;
+    const int ev = get_event();
+    if (ev < 0)
+        return 0;
+    e->code = ev & 0x7F;
+    e->up = (ev & KEY_UP_FLAG) != 0;
+    e->c = -1;
+    switch (e->code) {
+    case K_SHIFT: case K_RSHIFT:
+        shift = !e->up;
+        return 1;
+    case K_CONTROL: case K_RCTRL:
+        control = !e->up;
+        return 1;
+    case K_CAPS:
+        caps = !e->up;
+        return 1;
+    case K_OPTION: case K_COMMAND:
+        return 1;
+    }
+    if (!e->up)
+        e->c = translate(e->code);
+    else if (e->code == held)
+        held = -1;
+    return 1;
+}
+
+int keyboard_getc(void)
+{
+    struct keyboard_event e;
+    while (keyboard_get_event(&e)) {
+        if (e.c < 0)
             continue;
-        case K_CONTROL: case K_RCTRL:
-            control = !up;
-            continue;
-        case K_CAPS:
-            caps = !up;
-            continue;
-        case K_OPTION: case K_COMMAND:
-            continue;
-        }
-        if (up) {
-            if (code == held)
-                held = -1;
-            continue;
-        }
-        const int c = translate(code);
-        if (c < 0)
-            continue;
-        held = code;
+        held = e.code;
         held_next = timer_now() + REPEAT_DELAY;
-        return c;
+        return e.c;
     }
     /* 押し続けているキーの繰り返し */
     if (held >= 0 && (int32_t)(timer_now() - held_next) >= 0) {
