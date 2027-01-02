@@ -150,7 +150,7 @@ value = 0 = 0x0
 
 ### Playing WAV files
 
-`wav` plays a WAV file from the mounted disk.
+`wav` plays a WAV file from the mounted disk. See "Making a disk image with WAV files" below for how to make such a disk.
 
 ```
 -> wav "st16.wav"
@@ -167,6 +167,41 @@ underruns 0, refill max 6990 us
 Functions inside the program (`beep`, `vt_puts`, `memset` and so on) can be called by name in the same way.
 
 `setdate` and `pramw` change the machine's real-time clock (RTC) and settings. Changing PRAM on a real machine changes Mac OS settings, so try `pramw` only on a PRAM address that you know is unused.
+
+### Making a disk image with WAV files
+
+This makes a 64MB FAT16 image with 8KB clusters and puts a WAV file on it.
+
+1. Install the tools in Ubuntu on WSL (only once).
+
+   ```
+   wsl sudo apt install dosfstools mtools
+   ```
+
+2. Make an empty image. The last number is the size in KB. If `sound.hda` already exists, the command stops without changing it.
+
+   ```
+   wsl mkfs.fat -C -F 16 -s 16 -n SOUND sound.hda 65536
+   ```
+
+3. Copy files to the image. Use `-s` for a whole folder. To add files later, run only this step.
+
+   ```
+   wsl mcopy -i sound.hda song.wav ::
+   wsl mcopy -s -i sound.hda "Sound files" ::
+   ```
+
+4. Connect the image.
+   - **MAME**: in the woshell folder, run `mame macse30 -hard sound.hda`. The SCSI ID is 6.
+   - **Real hardware**: put the image on the SD card of a SCSI disk emulator, at a SCSI ID that no other device uses. See the manual of the emulator for how to name the file and set the ID.
+
+5. Find the ID with `scsi`, then mount the disk and play the file.
+
+   ```
+   -> scsi
+   -> mount 6
+   -> wav "song.wav"
+   ```
 
 ### Keys
 
@@ -254,6 +289,7 @@ The settings at startup are the modem port, 115200bps, 8 bits, no parity, 1 stop
   - WAV files at 8,000Hz (16-bit mono) and 48,000Hz (24-bit mono) also play
   - `wavmem`: plays a WAV loaded into RAM with `load`
   - `vol`, and `+` and `-` during playback: the loudness changes
+- MAME (2027-01-02): a disk image made by the steps in "Making a disk image with WAV files" mounts, and `wav` plays a file at the top level and one in a folder
 - MAME (2027-01-01): `kbd` switches between US and JIS, and all JIS symbols come out correctly (also typed by hand on a PC with a Japanese keyboard, with `-ctrlr jis`). `kbdtest`, and a build with `make KEYBOARD=jis`. The list from `help` fits on one screen, and `help fdcmd` and others show their descriptions. Tab completes the names of commands, variables and functions
 - Real hardware (2027-01-02, a US-layout USB keyboard connected through a USB-to-ADB converter): the list from `help` and descriptions such as `help fdcmd`, the candidates listed by Tab, `kbd` switching (Shift + 2 gives `"` in JIS), and `kbdtest`. The screenshot key to the right of F12 shows `7f down` twice and no `up`: with this converter it arrives as `7F 7F`, and nothing is shown when it is released
 - Not tested yet: Apple ADB keyboards (including JIS) and mice, the left and right channels of a stereo WAV on real hardware, FAT disks written by Windows or Linux, recovery from SCSI errors on real hardware, speeds other than 9600 / 115200 / 230400bps, recovery from a bus error on real hardware, serial communication in MAME (with a terminal connected), and why the rotation speed stays the same as in GCR even in MFM

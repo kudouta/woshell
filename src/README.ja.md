@@ -150,7 +150,7 @@ value = 0 = 0x0
 
 ### WAV の再生
 
-`mount` したディスクの WAV を、`wav` で鳴らせます。
+`mount` したディスクの WAV を、`wav` で鳴らせます。WAV を入れたディスクの作り方は、下の「WAV を入れたディスクイメージの作り方」にあります。
 
 ```
 -> wav "st16.wav"
@@ -167,6 +167,41 @@ underruns 0, refill max 6990 us
 プログラムの中の関数（`beep`、`vt_puts`、`memset` など）も同じように名前で呼べます。
 
 `setdate` と `pramw` は、本体の時計（RTC）と設定を書き換えます。実機の PRAM を書き換えると Mac OS の設定が変わるので、`pramw` は、PRAM の中で使われていないことがわかっているアドレスで試してください。
+
+### WAV を入れたディスクイメージの作り方
+
+64MB の FAT16 のイメージ（クラスターは 8KB）を作り、WAV を入れます。
+
+1. WSL の Ubuntu にツールをインストールします（最初の 1 回だけ）。
+
+   ```
+   wsl sudo apt install dosfstools mtools
+   ```
+
+2. 空のイメージを作ります。最後の数は大きさ（KB）です。`sound.hda` がすでにあるときは、何も変えずに止まります。
+
+   ```
+   wsl mkfs.fat -C -F 16 -s 16 -n SOUND sound.hda 65536
+   ```
+
+3. ファイルをイメージにコピーします。フォルダーごとなら `-s` を付けます。あとからファイルを足すときは、この手順だけで済みます。
+
+   ```
+   wsl mcopy -i sound.hda song.wav ::
+   wsl mcopy -s -i sound.hda "Sound files" ::
+   ```
+
+4. イメージをつなぎます。
+   - **MAME**：woshell のフォルダーで `mame macse30 -hard sound.hda` を実行します。SCSI の ID は 6 です。
+   - **実機**：SCSI ディスクのエミュレーターの SD カードにイメージを入れ、ほかの機器が使っていない SCSI の ID を割り当てます。ファイルの名前の付け方と ID の決め方は、エミュレーターの説明書を見てください。
+
+5. `scsi` で ID を調べ、ディスクを選んで鳴らします。
+
+   ```
+   -> scsi
+   -> mount 6
+   -> wav "song.wav"
+   ```
 
 ### キー
 
@@ -254,6 +289,7 @@ shell.c  -> console.c -> VTermLib   エスケープシーケンスを解釈し�
   - 8,000Hz（16 ビットのモノラル）と 48,000Hz（24 ビットのモノラル）の WAV も鳴る
   - `wavmem`：`load` で RAM に読み込んだ WAV が鳴る
   - `vol` と、再生中の `+`、`-`：音の大きさが変わる
+- MAME（2027-01-02）：「WAV を入れたディスクイメージの作り方」の手順で作ったイメージを `mount` でき、直下の WAV とフォルダーの中の WAV を `wav` で鳴らせる
 - MAME（2027-01-01）：`kbd` で US と JIS を切り替え、JIS の記号がすべて正しく出る（日本語キーボードの PC で、`-ctrlr jis` を付けて手でも打って確認）。`kbdtest`、`make KEYBOARD=jis` のビルド。`help` の一覧が 1 画面に収まり、`help fdcmd` などで説明が出る。Tab でコマンド、変数、関数の名前を補完できる
 - 実機（2027-01-02、US 配列の USB キーボードを、USB と ADB の変換器でつないだ）：`help` の一覧と `help fdcmd` などの説明、Tab で並ぶ候補、`kbd` の切り替え（JIS では Shift + 2 で `"` が出る）、`kbdtest`。F12 の右隣のスクリーンショットのキーは、`7f down` が 2 回出て、`up` は出ない（この変換器では `7F 7F` として届き、離したときは何も表示されない）
 - まだ確認していないこと：Apple 純正の ADB のキーボード（JIS を含む）とマウス、実機でのステレオの WAV の左右の向き、Windows や Linux で書いた FAT のディスク、実機での SCSI のエラーからの復帰、9600 / 115200 / 230400bps 以外の速さ、実機でのバスエラーからの復帰、MAME でのシリアルの送受信（端末につないだ状態）、MFM にしても回転数が GCR のときと同じままになる理由
