@@ -13,6 +13,7 @@ Windows 11 の WSL（Ubuntu 22.04 以降）で確認しています。Linux の 
 - WSL の Ubuntu
 - MAME（`macse30` が動くもの）。`mame` コマンドで起動できるように、PATH を通しておきます
 - SE/30 で動かすなら：Macintosh SE/30 本体、Windows の Python、USB の 1.44MB フロッピードライブ。動作は純正 ROM で確かめました。改造 ROM では確かめていません
+- ファイルの読み出しと WAV の再生に使うなら：FAT で初期化した SCSI のディスク、または SCSI ディスクのエミュレーター。シェルだけなら、フロッピーだけで動きます
 - **SE/30 の ROM はこのリポジトリーに含みません**。MAME で使う ROM は自分で用意してください
 
 ## 手順

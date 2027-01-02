@@ -13,6 +13,7 @@ Tested with WSL (Ubuntu 22.04 or later) on Windows 11. A native Linux machine wi
 - Ubuntu on WSL
 - MAME, in a version that runs `macse30`. Put it on your PATH so that the `mame` command starts it
 - To run on an SE/30: a Macintosh SE/30, Python for Windows, and a USB 1.44MB floppy drive. Tested with the original ROM only, not with modified ROMs
+- To read files and play WAV files: a SCSI disk or a SCSI disk emulator with a FAT volume. The shell itself runs from the floppy alone
 - **The SE/30 ROM is not included in this repository.** Supply your own ROM for MAME
 
 ## Getting started

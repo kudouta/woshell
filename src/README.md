@@ -132,7 +132,7 @@ If you forget step 3 or 4, or a description in `help` does not fit the width of 
 
 ### Files on FAT disks
 
-Choose a disk with `mount`, then read its files with `ls`, `cat` and `load`.
+**A SCSI disk is required.** Files on a floppy cannot be read yet. Choose a disk with `mount`, then read its files with `ls`, `cat` and `load`.
 
 ```
 -> mount 2
@@ -150,7 +150,7 @@ value = 0 = 0x0
 
 ### Playing WAV files
 
-`wav` plays a WAV file from the mounted disk. See "Making a disk image with WAV files" below for how to make such a disk.
+`wav` plays a WAV file from the mounted disk, so a SCSI disk (or a SCSI disk emulator) is required for now. See "Making a disk image with WAV files" below for how to make such a disk.
 
 ```
 -> wav "st16.wav"
