@@ -1,6 +1,6 @@
-# src — the woshell program
-
 English | [日本語](README.ja.md)
+
+# src — the woshell program
 
 Type a line that looks like a C expression at the prompt `-> `, and the shell evaluates it on the spot or calls a function in the program by name. The screen is drawn by the terminal in `vtermlib/`, so you can also use escape sequences for character attributes, double-width lines and so on. Build instructions are in woshell's `README.md`.
 

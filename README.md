@@ -1,6 +1,6 @@
-# woshell
-
 English | [日本語](README.ja.md)
+
+# woshell
 
 A small shell for the Macintosh SE/30. It runs on bare metal, that is, it drives the hardware directly with no operating system, and was written to try out bare-metal programming on this machine. See [`src/README.md`](src/README.md) for how to use the shell.
 

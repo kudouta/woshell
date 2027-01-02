@@ -1,6 +1,6 @@
-# libc — a small C library of our own
-
 English | [日本語](README.ja.md)
+
+# libc — a small C library of our own
 
 Our own implementation of just those C standard library functions that are currently used. It depends on neither the machine nor the terminal.
 

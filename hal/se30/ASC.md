@@ -1,6 +1,6 @@
-# Using the ASC
-
 English | [日本語](ASC.ja.md)
+
+# Using the ASC
 
 This is a guide to playing sound with the ASC (Apple Sound Chip), the sound chip of the SE/30. The list of registers, the meaning of each bit, how they were investigated and the evidence are in the "ASC" section of [HARDWARE.md](HARDWARE.md). This guide uses those facts to explain what to do and in what order.
 

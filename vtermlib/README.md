@@ -1,6 +1,6 @@
-# VTermLib — a VT102-class terminal emulator library
-
 English | [日本語](README.ja.md)
+
+# VTermLib — a VT102-class terminal emulator library
 
 A static library (`.a`) that lets a program control the screen just by writing text that contains escape sequences. It supports cursor movement, erasing, character attributes, scrolling regions, double-width and double-height lines, and more. It behaves like a DEC VT102, with a few commonly used xterm features added.
 

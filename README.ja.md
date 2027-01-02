@@ -1,6 +1,6 @@
-# woshell
-
 [English](README.md) | 日本語
+
+# woshell
 
 Macintosh SE/30 専用の簡易シェルです。ベアメタル（OS を使わずにハードウェアを直接動かすこと）での実装を試すために作りました。woshell の使い方は `src/README.ja.md` を参照してください。
 

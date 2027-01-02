@@ -1,6 +1,6 @@
-# SE/30 hardware facts and their sources
-
 English | [日本語](HARDWARE.ja.md)
+
+# SE/30 hardware facts and their sources
 
 This document collects the facts about the SE/30 hardware that the code in `hal/se30` relies on (addresses, bits, clocks, procedures), together with their sources. Comments in the code are short versions of what is written here.
 

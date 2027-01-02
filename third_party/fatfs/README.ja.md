@@ -1,6 +1,6 @@
-# FatFs R0.16（パッチ 1、2 を適用）
-
 [English](README.md) | 日本語
+
+# FatFs R0.16（パッチ 1、2 を適用）
 
 FAT のファイルシステムのライブラリーです。作者は ChaN、配布元は <https://elm-chan.org/fsw/ff/> です。ライセンスは `LICENSE.txt` にあります。
 

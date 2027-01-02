@@ -1,6 +1,6 @@
-# ASC の使い方
-
 [English](ASC.md) | 日本語
+
+# ASC の使い方
 
 SE/30 の音源の IC、ASC（Apple Sound Chip）で音を鳴らす手順です。レジスターの一覧、ビットごとの意味、調べ方と根拠は、[HARDWARE.ja.md](HARDWARE.ja.md) の「ASC」の節にあります。ここでは、そこに書いた値を使って、何をどの順に行うかを説明します。
 

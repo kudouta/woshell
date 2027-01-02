@@ -1,6 +1,6 @@
-# FatFs R0.16 (with patches 1 and 2)
-
 English | [日本語](README.ja.md)
+
+# FatFs R0.16 (with patches 1 and 2)
 
 A FAT file system library by ChaN, distributed at <https://elm-chan.org/fsw/ff/>. The license is in `LICENSE.txt`.
 

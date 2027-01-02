@@ -1,6 +1,6 @@
-# hal — the machine layer (interface headers and the SE/30 implementation)
-
 English | [日本語](README.ja.md)
+
+# hal — the machine layer (interface headers and the SE/30 implementation)
 
 Everything machine-dependent is kept here. The upper layers (the terminal in `vtermlib/` and the shell in `src/`) use only the interface headers in `include/` and never touch SE/30 registers or hardware addresses.
 
