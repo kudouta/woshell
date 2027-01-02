@@ -41,6 +41,14 @@ uint16_t irq_disable(void);
  */
 void irq_restore(uint16_t sr);
 
+/**
+ * @brief 割り込みの処理の中で、ほかの割り込みを受け付けるようにする (長い処理の間に ADB の受信を待たせないため)
+ *
+ * レベル 2 の処理から呼ぶ。同じ割り込みがもう一度入ることがあるので、呼ぶ側で重なりを防ぐ。
+ * @return 変える前の状態レジスタ (irq_restore に渡す)
+ */
+uint16_t irq_allow(void);
+
 /** @brief スプリアス割り込み (ベクタ 24) の処理。vectors.S から呼ばれる */
 void irq_spurious(void);
 /** @brief レベル 1 (VIA1: ADB) の処理。vectors.S から呼ばれる */

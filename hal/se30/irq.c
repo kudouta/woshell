@@ -71,6 +71,13 @@ uint16_t irq_disable(void)
     return sr;
 }
 
+uint16_t irq_allow(void)
+{
+    uint16_t sr;
+    __asm__ volatile("move.w %%sr, %0\n\tmove.w #0x2000, %%sr" : "=d"(sr) :: "memory");
+    return sr;
+}
+
 void irq_restore(uint16_t sr)
 {
     __asm__ volatile("move.w %0, %%sr" :: "d"(sr) : "memory");
@@ -168,8 +175,13 @@ void irq_spurious(void)
     unhandled(0, 0);
 }
 
+static volatile uint8_t level1_done;    /* レベル 2 の処理の間に、レベル 1 を処理した */
+
 void irq_level1(void)
 {
+    /* レベル 2 を待たせる: レベル 2 は途中で irq_allow を使うので、ここに割り込ませると、
+       ADB の処理の途中でもう一度ここに入ってしまう。シリアル (レベル 4) は受け付ける */
+    __asm__ volatile("move.w #0x2200, %%sr" ::: "memory");
     count[1]++;
     const uint8_t ifr = via_r(via_1, VIA_IFR) & via_r(via_1, VIA_IER) & 0x7F;
     if (ifr & VIA_IRQ_SR)
@@ -177,13 +189,18 @@ void irq_level1(void)
     const uint8_t other = ifr & ~VIA_IRQ_SR;    /* CA1, CA2, CB1, CB2, T1, T2 は使っていない */
     if (other)
         via_w(via_1, VIA_IFR, other);
-    if (other || !ifr)
+    if (!ifr && level1_done)
+        level1_done = 0;            /* 入った直後にレベル 2 が割り込み、その間に処理が済んでいた */
+    else if (other || !ifr)
         unhandled(1, other);
+    else
+        level1_done = 1;
     (void)via_clock();              /* タイマーを進めておく */
 }
 
 void irq_level2(void)
 {
+    level1_done = 0;
     count[2]++;
     const uint8_t ifr = via_r(via_2, VIA_IFR) & via_r(via_2, VIA_IER) & 0x7F;
     if (ifr & VIA_IRQ_CA1) {

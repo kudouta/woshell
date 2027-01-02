@@ -107,6 +107,8 @@ In C, these are functions whose names start with `cmd_` (`cmd_help`, `cmd_d`). T
 | `cat "file"` | Shows a text file on the screen (any key stops it) |
 | `load "file", addr` | Loads a whole file into RAM at `addr` and returns its size (it refuses to overwrite the program) |
 | `wav "file"[, addr]` | Loads a WAV file into RAM and plays it (`+` and `-` change the volume. Any other key stops it). Without `addr`, it is loaded at the start of the largest range of free RAM |
+| `wavbg "file"[, addr]` | Loads a WAV file and starts playing it, then returns to the prompt so you can use other commands |
+| `wavstop` | Stops the sound, and shows the number of breaks (`underruns`) and the longest refill of the last WAV played |
 | `wavmem addr` | Plays a WAV file already loaded in RAM |
 | `vol [1-7]` | Changes the volume of WAV files and the bell (without an argument, only shows the current volume. It is 5 at startup) |
 | `adb` | Lists the ADB devices (address, type, R3, number of R0 values received and the last one) and bus statistics (commands sent, no replies, service requests, data received by polling, number of restarts) (for investigation) |
@@ -167,6 +169,12 @@ underruns 0, refill max 6990 us
 Functions inside the program (`beep`, `vt_puts`, `memset` and so on) can be called by name in the same way.
 
 `setdate` and `pramw` change the machine's real-time clock (RTC) and settings. Changing PRAM on a real machine changes Mac OS settings, so try `pramw` only on a PRAM address that you know is unused.
+
+`wavbg` starts a WAV and returns to the prompt, so you can use the shell while it plays. `vol` changes the volume and `wavstop` stops it.
+
+- If `load`, `scsiread`, `wav`, `wavbg` or `malloc` uses the RAM holding the WAV, the sound stops and `sound stopped (its RAM is reused)` is printed. Writing there directly, for example with `*addr = x`, is not checked
+- An exception or the interrupt button also stops the sound
+- The bell and `beep` are silent while a WAV plays
 
 ### Making a disk image with WAV files
 
@@ -289,6 +297,8 @@ The settings at startup are the modem port, 115200bps, 8 bits, no parity, 1 stop
   - WAV files at 8,000Hz (16-bit mono) and 48,000Hz (24-bit mono) also play
   - `wavmem`: plays a WAV loaded into RAM with `load`
   - `vol`, and `+` and `-` during playback: the loudness changes
+- MAME (2027-01-02): `wavbg`, `wavstop`. Typing, `scrbench`, `ls` and `load` to other RAM work during a 44,100Hz 16-bit stereo WAV, with no breaks in the sound. It stops when its RAM is reused and after an exception
+- Real hardware (2027-01-02): `wavbg`, `wavstop`. During a 44,100Hz 16-bit stereo WAV, `scrbench 40` runs (22 lines/s, against 29 without sound) and `underruns` stays 0 (longest refill 4,905µs). `ls`, `vol` and `load` to other RAM work during a 60-second WAV, and it stops when its RAM is reused. Text typed on the keyboard connected to the SE/30 during playback arrives correctly
 - MAME (2027-01-02): a disk image made by the steps in "Making a disk image with WAV files" mounts, and `wav` plays a file at the top level and one in a folder
 - MAME (2027-01-01): `kbd` switches between US and JIS, and all JIS symbols come out correctly (also typed by hand on a PC with a Japanese keyboard, with `-ctrlr jis`). `kbdtest`, and a build with `make KEYBOARD=jis`. The list from `help` fits on one screen, and `help fdcmd` and others show their descriptions. Tab completes the names of commands, variables and functions
 - Real hardware (2027-01-02, a US-layout USB keyboard connected through a USB-to-ADB converter): the list from `help` and descriptions such as `help fdcmd`, the candidates listed by Tab, `kbd` switching (Shift + 2 gives `"` in JIS), and `kbdtest`. The screenshot key to the right of F12 shows `7f down` twice and no `up`: with this converter it arrives as `7F 7F`, and nothing is shown when it is released

@@ -52,6 +52,9 @@
  * $807 = 2 のクロック (16.9344MHz) はタイマーのクロックと別なので、長く鳴らすと計算が少しずつずれる。
  * そこで、次の垂直同期のときに残りがちょうど 512 くらいになる目標にし、$804 のビット 0 (512 を下回った) と
  * 計算を比べて合わせ直す。ビット 0 は、書いて 512 を超えたときにも立つので、書いた後で $804 を読んで消しておく。
+ *
+ * 補充は 44.1kHz のステレオで約 4ms かかる。その間レベル 1 の割り込みを待たせると、ADB の受信が乱れて
+ * 打った文字が化ける (MAME で確認)。そこで、補充の間はほかの割り込みを受け付ける (実機でも、再生中に正しく打てる)。
  */
 #include "asc.h"
 #include "irq.h"
@@ -84,6 +87,7 @@ static uint32_t tick_num, tick_den;
 /* FIFO の残りを計算するための値 */
 static int32_t level;
 static uint32_t frac, last_clock;
+static volatile uint8_t busy;      /* 補充の途中 (次の垂直同期が重なって入ったら、何もせずに戻る) */
 
 volatile uint16_t asc_irq_max_ticks;
 volatile uint32_t asc_irq_total_ticks;
@@ -155,6 +159,7 @@ void asc_play(asc_render_fn fn, int clock, int st)
 void asc_stop(void)
 {
     const uint16_t sr = irq_disable();
+    busy = 0;                           /* 補充の途中で例外が起きて、戻ってこなかったときのため */
     if (render != idle_render)
         start(idle_render, ASC_CLOCK_22254, 0);
     irq_restore(sr);
@@ -162,6 +167,8 @@ void asc_stop(void)
 
 void asc_poll(void)
 {
+    if (busy)
+        return;
     const uint16_t t0 = via_timer();
     const uint32_t now = via_clock();
     const uint8_t stat = asc[ASC_FIFO_STAT];
@@ -183,7 +190,11 @@ void asc_poll(void)
     const int32_t want = ASC_TARGET - level;
     if (want < 128)
         return;                         /* まだ足りている (少しずつ書くと呼び出しの手間が増える) */
+    busy = 1;
+    const uint16_t sr = irq_allow();
     render(asc + ASC_FIFO_A, asc + ASC_FIFO_B, (uint32_t)want);
+    irq_restore(sr);
+    busy = 0;
     level += want;
     (void)asc[ASC_FIFO_STAT];           /* 書いて 512 を超えたときに立ったビットを消す */
     const uint16_t t = via_timer_since(t0);

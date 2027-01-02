@@ -598,6 +598,17 @@ static int ram_dest_ok(uint32_t addr, uint32_t len)
     return room && len <= room;
 }
 
+static uint32_t wav_addr, wav_size;     /* 最後に鳴らし始めた WAV のある所 */
+
+/* addr から len バイトを書き換える前に呼ぶ。鳴っている WAV に重なるなら、音を止める */
+static void wav_yield(uint32_t addr, uint32_t len)
+{
+    if (!pcm_playing() || addr >= wav_addr + wav_size || wav_addr >= addr + len)
+        return;
+    pcm_stop();
+    printf("sound stopped (its RAM is reused)\n");
+}
+
 int cmd_scsiread(int id, uint32_t block, uint32_t n, uint32_t addr)
 {
     uint32_t blocks, size;
@@ -621,6 +632,7 @@ int cmd_scsiread(int id, uint32_t block, uint32_t n, uint32_t addr)
             printf("0x%08x + %u bytes is not free RAM (see mem)\n", (unsigned)addr, (unsigned)len);
             return SCSI_ERR_ARG;
         }
+        wav_yield(addr, len);
         const uint32_t t0 = timer_now();
         err = scsi_read(id, block, n, size, (void *)addr);
         const uint32_t ms = to_ms(timer_now() - t0);
@@ -856,7 +868,6 @@ int cmd_load(const char *path, uint32_t addr)
         printf("load \"file\", addr\n");
         return -(int)FR_INVALID_NAME;
     }
-    pcm_stop();                         /* 鳴らしている音を書き換えないように */
     int err = fat_begin();
     if (err)
         return err;
@@ -869,6 +880,7 @@ int cmd_load(const char *path, uint32_t addr)
         fat_busy = 0;
         return SCSI_ERR_ARG;
     }
+    wav_yield(addr, len);
     const uint32_t t0 = timer_now();
     r = f_read(&fat_file, (void *)addr, len, &n);
     const uint32_t ms = to_ms(timer_now() - t0);
@@ -902,8 +914,8 @@ static uint32_t ram_largest(void)
     return best;
 }
 
-/* addr から size バイトの WAV を、終わるかキーが押されるまで鳴らす */
-static int wav_play(uint32_t addr, uint32_t size)
+/* addr から size バイトの WAV を鳴らし始め、形式と hint を出す (待たずに戻る) */
+static int wav_start(uint32_t addr, uint32_t size, const char *hint)
 {
     struct pcm w;
     const int err = wav_parse((const uint8_t *)addr, size, &w);
@@ -913,10 +925,29 @@ static int wav_play(uint32_t addr, uint32_t size)
         return err;
     }
     const uint32_t tenths = (uint32_t)((uint64_t)w.frames * 10u / w.rate);
-    printf("%u Hz, %d bit, %s, %u.%u s. +/- = volume, other key = stop\n", (unsigned)w.rate, w.bits,
-           w.channels == 2 ? "stereo" : "mono", (unsigned)(tenths / 10), (unsigned)(tenths % 10));
+    printf("%u Hz, %d bit, %s, %u.%u s. %s\n", (unsigned)w.rate, w.bits,
+           w.channels == 2 ? "stereo" : "mono", (unsigned)(tenths / 10), (unsigned)(tenths % 10), hint);
     console_flush();
+    wav_addr = addr;
+    wav_size = size;
     pcm_play(&w);
+    return 0;
+}
+
+/* 音を止めて、途切れた回数などを出す */
+static void wav_finish(int stopped)
+{
+    pcm_stop();
+    printf("%sunderruns %u, refill max %u us\n", stopped ? "stopped. " : "", (unsigned)pcm_underruns(),
+           (unsigned)pcm_max_us());
+}
+
+/* addr から size バイトの WAV を、終わるかキーが押されるまで鳴らす */
+static int wav_play(uint32_t addr, uint32_t size)
+{
+    const int err = wav_start(addr, size, "+/- = volume, other key = stop");
+    if (err)
+        return err;
     int stopped = 0;
     while (pcm_playing() && !stopped) {
         const int c = keyboard_getc();
@@ -928,9 +959,7 @@ static int wav_play(uint32_t addr, uint32_t size)
             stopped = 1;
         }
     }
-    pcm_stop();
-    printf("%sunderruns %u, refill max %u us\n", stopped ? "stopped. " : "", (unsigned)pcm_underruns(),
-           (unsigned)pcm_max_us());
+    wav_finish(stopped);
     return 0;
 }
 
@@ -952,6 +981,24 @@ int cmd_wav(const char *path, uint32_t addr)
         addr = ram_largest();
     const int n = cmd_load(path, addr);
     return n < 0 ? n : wav_play(addr, (uint32_t)n);
+}
+
+int cmd_wavbg(const char *path, uint32_t addr)
+{
+    if (!path) {
+        printf("wavbg \"file\"[, addr]\n");
+        return -(int)FR_INVALID_NAME;
+    }
+    if (!addr)
+        addr = ram_largest();
+    const int n = cmd_load(path, addr);
+    return n < 0 ? n : wav_start(addr, (uint32_t)n, "wavstop = stop");
+}
+
+int cmd_wavstop(void)
+{
+    wav_finish(pcm_playing());
+    return 0;
 }
 
 int cmd_wavmem(uint32_t addr)
@@ -1279,6 +1326,7 @@ void *malloc(uint32_t n)
     if (p + n > limit || p + n < p)
         return 0;
     heap_next = p + n;
+    wav_yield(p, n);
     return (void *)p;
 }
 

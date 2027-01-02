@@ -88,6 +88,9 @@ static const struct { const char *usage, *text, *more; } help_items[] = {
     { "wav \"file\"[, addr]",     "load a WAV file and play it",
       "addr  where to load it (default: the largest free RAM)\n"
       "while playing: + and - change the volume, other keys stop\n" },
+    { "wavbg \"file\"[, addr]",   "load a WAV file and play it while you use the shell",
+      "stops if other data is loaded over it. the bell is silent while it plays\n" },
+    { "wavstop",                  "stop the sound and show the refill statistics", 0 },
     { "wavmem addr",              "play a WAV file already in RAM (keys: see wav)", 0 },
     { "vol [1-7]",                "show or set the sound volume", 0 },
     { 0, "fun", 0 },

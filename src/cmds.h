@@ -281,6 +281,22 @@ int cmd_vol(int volume);
 int cmd_wav(const char *path, uint32_t addr);
 
 /**
+ * @brief WAV のファイルを RAM に読み込んで鳴らし始め、待たずに戻る
+ *
+ * 鳴っている間に、load や malloc などがその RAM を使うと、音を止める。
+ * @param path ファイルの名前
+ * @param addr 読み込む先 (0 = 空いている RAM のうち、いちばん大きい範囲の先頭)
+ * @return 0 (負の数 = エラー)
+ */
+int cmd_wavbg(const char *path, uint32_t addr);
+
+/**
+ * @brief 鳴っている音を止め、最後に鳴らした WAV の途切れた回数と、補充にかかった最大の時間を出す
+ * @return 0
+ */
+int cmd_wavstop(void);
+
+/**
  * @brief RAM に読み込んである WAV を鳴らす。終わるか、キーが押されるまで戻らない
  * @param addr WAV の先頭のアドレス
  * @return 0。失敗したら負の数
