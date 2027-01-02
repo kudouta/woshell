@@ -1,145 +1,147 @@
-# hal — 機種のレイヤー（インターフェースのヘッダーと SE/30 の実装）
+# hal — the machine layer (interface headers and the SE/30 implementation)
 
-機種に依存する部分を、この中にまとめています。上位のレイヤー（`vtermlib/` の端末、`src/` のシェル）は、`include/` のインターフェースのヘッダーだけを使い、SE/30 のレジスターやアドレスには触りません。
+English | [日本語](README.ja.md)
 
-| 生成物 | 内容 |
+Everything machine-dependent is kept here. The upper layers (the terminal in `vtermlib/` and the shell in `src/`) use only the interface headers in `include/` and never touch SE/30 registers or hardware addresses.
+
+| Output | Contents |
 |---|---|
-| `build/libse30.a` | SE/30 の実装（`se30/*.c`、`*.S`）と、CPU ごとの部分（`m68030/*.c`） |
-| `build/crt0.o` | プログラムのエントリーポイント。リンクのときに先頭に置く（ライブラリーには入れない） |
-| `build/boot.bin` | フロッピーのブートブロック。ROM のドライバーを使って、プログラムを `LOAD_ADDR`（0x80000）に読み込む |
+| `build/libse30.a` | The SE/30 implementation (`se30/*.c`, `*.S`) and the CPU-specific part (`m68030/*.c`) |
+| `build/crt0.o` | The program's entry point. It goes first when linking (it is not in the library) |
+| `build/boot.bin` | Floppy boot blocks. They load the program to `LOAD_ADDR` (0x80000) using the ROM's driver |
 
-このフォルダーで、Linux では `make` を、Windows では WSL を使って `wsl make` を実行します。必要なパッケージは、[ルートの README](../README.md) の「手順」にあります。
+In this folder, run `make` on Linux, or `wsl make` on Windows. The required packages are listed in "Getting started" in the [top-level README](../README.md).
 
 ```
-make                # 上の 3 つを作る (ふつうは woshell や vtermlib の make から呼ばれる)
+make                # build the three files above (normally called from the make of woshell or vtermlib)
 ```
 
-## インターフェース（`include/`）
+## Interface (`include/`)
 
-機種に依存しない形の関数の一覧です。別の機種に移すときは、このインターフェースと同じ関数をその機種用に実装すれば、上位のレイヤーはそのまま使えます。
+These functions have a machine-independent form. To port to another machine, implement the same functions for it, and the upper layers can be used unchanged.
 
-| ヘッダー | 内容 |
+| Header | Contents |
 |---|---|
-| `platform.h` | 初期化、再起動、RAM の大きさ、割り込みの回数の記録、割り込みボタンの記録、ROM の起動のアイコンの読み出し、物理 RAM の調査（調査用）、32 ビットのアドレスに切り替えての画面と RAM の調査（調査用） |
-| `video.h` | 画面（1 ドット 1 ビット、32 ビットのワード単位）への書き込み、スクロール、垂直同期待ち |
-| `keyboard.h` | キーボード（文字は ASCII、矢印などは `KEYBOARD_` の値、テンキーは `KEYBOARD_KP` の付いた値） |
-| `mouse.h` | マウス（動きを足し合わせた位置とボタン） |
-| `adb.h` | ADB のバス（機器の一覧、Talk / Listen などのコマンド）。アドレスごとに、R0 を受け取る関数を登録できる。キーボードとマウス以外の機器も、アドレスを指定して扱える |
-| `timer.h` | 1 秒に `TIMER_HZ` 回増える、32 ビットのカウンター |
-| `beep.h` | 短い音（ベル）を鳴らす |
-| `pcm.h` | RAM にある録音した音（PCM）を鳴らす |
-| `trap.h` | 例外（バスエラーなど）や割り込みボタンのあとで、`trap_catch` を呼んだ場所へ戻るしくみ（setjmp / longjmp と同じ考え方） |
-| `serial.h` | シリアルポート |
-| `rtc.h` | 電池で動く時計（RTC）と PRAM |
-| `floppy.h` | フロッピーのコントローラーと Apple の 3.5 インチドライブ（調査用。状態の読み出しとコマンドだけ） |
-| `scsi.h` | SCSI のディスク（機器の種類と名前、容量、ブロックの読み出し。書き込みはない） |
-| `cpu.h` | CPU の状態を調べる（調査用）：MMU とキャッシュのレジスター、変換テーブルの各段の中身、1 つのアドレスがどの物理アドレスに変換されるか。データのキャッシュを止める関数と、物理アドレスを直接見る窓を開く関数もある |
+| `platform.h` | Initialization, restart, RAM size, interrupt counts, the record of interrupt button presses, reading the ROM's startup icon, scanning physical RAM (for investigation), and checking the screen and RAM in 32-bit mode (for investigation) |
+| `video.h` | Writing to the screen (1 bit per pixel, in 32-bit words), scrolling, waiting for vertical sync |
+| `keyboard.h` | Keyboard (characters in ASCII, arrow keys and others as `KEYBOARD_` values, keypad keys as values with `KEYBOARD_KP`) |
+| `mouse.h` | Mouse (position accumulated from its movement, and the button) |
+| `adb.h` | The ADB bus (list of devices, and commands such as Talk / Listen). A function that receives R0 can be registered for each address. Devices other than the keyboard and mouse can also be used by giving their address |
+| `timer.h` | A 32-bit counter that advances `TIMER_HZ` times a second |
+| `beep.h` | Plays a short sound (the bell) |
+| `pcm.h` | Plays recorded sound (PCM) from RAM |
+| `trap.h` | Returns to the place where `trap_catch` was called after an exception (bus error and so on) or the interrupt button (the same idea as setjmp / longjmp) |
+| `serial.h` | Serial ports |
+| `rtc.h` | The battery-powered real-time clock (RTC) and PRAM |
+| `floppy.h` | The floppy controller and Apple 3.5-inch drives (for investigation; only reading the state and sending commands) |
+| `scsi.h` | SCSI disks (device type and name, capacity, reading blocks. No writing) |
+| `cpu.h` | Examines the state of the CPU (for investigation): MMU and cache registers, the contents of each level of the translation table, and which physical address a given address translates to. It also has functions to turn off the data cache and to open a window onto physical addresses |
 
-`memcpy` や `printf` などの C のライブラリーの関数は、機種に依存しないので `../libc` にあります。
+C library functions such as `memcpy` and `printf` do not depend on the machine, so they are in `../libc`.
 
-機種の定数（画面の大きさ `VIDEO_W` / `VIDEO_H`、タイマーの速さ `TIMER_HZ`、名前 `MACHINE_NAME`）は `se30/machine.h` にあります。
+Machine constants (screen size `VIDEO_W` / `VIDEO_H`, timer speed `TIMER_HZ`, name `MACHINE_NAME`) are in `se30/machine.h`.
 
-## 使う側がすること
+## What the caller must do
 
-- インクルードパスに `hal/include` と `hal/se30` を加えます。
-- `hal/build/crt0.o` を先頭に置き、`-nostdlib -static -no-pie -T hal/se30/stage2.ld` でリンクします。`-L hal/build` を付け、ライブラリーは `-lse30 libc/build/libc.a -lgcc` の順に並べます（端末も使うなら `-lvterm -lse30 libc/build/libc.a -lgcc`）。hal の中でも `memcpy` を使うので、`libc` が要ります。
-- リンクのときに `-Wl,--defsym=LOAD_ADDR=0x80000` を渡します（`stage2.ld` が使います）。この値はブートブロックにも入るので、変えるときは hal の `make` にも同じ `LOAD_ADDR` を渡します。
-- `trap_fatal`（宣言は `trap.h`）を用意します。戻り先を決めていないときに例外が起きると、呼ばれる関数です。
-- 呼ぶ順：`platform_init()` → `keyboard_init()` → `beep_init()` →（シリアルを使うなら）`serial_init()`。マウスを使うなら `mouse_init()` も呼びます。`platform_init()` の後なら、どこで呼んでもかまいません。
-- コンパイルの設定（`-m68030 -m68881 -O2 -ffreestanding` など）は `Makefile` と合わせます。
-- プログラムの大きさには上限があります（下の「読み込める大きさ」）。
+- Add `hal/include` and `hal/se30` to the include path.
+- Put `hal/build/crt0.o` first and link with `-nostdlib -static -no-pie -T hal/se30/stage2.ld`. Add `-L hal/build` and list the libraries in the order `-lse30 libc/build/libc.a -lgcc` (with the terminal, `-lvterm -lse30 libc/build/libc.a -lgcc`). `libc` is needed because hal itself uses `memcpy`.
+- Pass `-Wl,--defsym=LOAD_ADDR=0x80000` when linking (`stage2.ld` uses it). This value is also built into the boot blocks, so if you change it, pass the same `LOAD_ADDR` to hal's `make`.
+- Provide `trap_fatal` (declared in `trap.h`). It is called when an exception occurs and no return point has been set.
+- Call order: `platform_init()` → `keyboard_init()` → `beep_init()` → (if using the serial port) `serial_init()`. If you use the mouse, also call `mouse_init()`, at any point after `platform_init()`.
+- Use the same compiler settings as the `Makefile` (`-m68030 -m68881 -O2 -ffreestanding` and so on).
+- There is a limit on the size of the program ("Maximum program size" below).
 
-シリアルを使わないプログラムには、`serial.c` が取り込まれません。その場合、シリアルの割り込みには、`irq.c` にある何もしない `serial_irq` が使われます。こちらは弱い定義（weak）なので、`serial.c` がリンクされれば、`serial.c` の `serial_irq` が優先されます。
+`serial.c` is not linked into programs that do not use the serial port. In that case, serial interrupts go to a `serial_irq` in `irq.c` that does nothing. It is a weak definition, so when `serial.c` is linked, the `serial_irq` in `serial.c` takes precedence.
 
-## SE/30 の実装（`se30/`）
+## The SE/30 implementation (`se30/`)
 
-SE/30 のハードウェアの値（アドレス、ビット、クロック、手順）と、その出典（Apple の資料、回路図、PAL、実機）は [`se30/HARDWARE.md`](se30/HARDWARE.md) にまとめています。
+The hardware facts about the SE/30 (addresses, bits, clocks, procedures) and their sources (Apple documents, schematics, PALs, real hardware) are collected in [`se30/HARDWARE.md`](se30/HARDWARE.md).
 
-| ファイル | 内容 |
+| File | Contents |
 |---|---|
-| `boot.S` | ブートブロック。ROM のフロッピーのドライバー（.Sony）でプログラムを読み込み、フロッピーを取り出してから、プログラムへジャンプする |
-| `crt0.S`、`stage2.ld` | `crt0.S` はプログラムのエントリーポイント。割り込みをマスクし、スタックをプログラムの領域に切り替え、.bss（初期値のない変数の領域）を 0 にしてから `main` を呼ぶ。`stage2.ld` はリンカースクリプト |
-| `platform.c` | 初期化、再起動、RAM の大きさ |
-| `via.c`、`via.h` | VIA の初期化とタイマー（VIA1 のタイマー 2 の値を積算して、32 ビットのカウンターにする） |
-| `irq.c`、`irq.h`、`vectors.S` | 割り込みハンドラーとベクターテーブル、割り込みの回数の記録 |
-| `trap.c`、`trapent.S` | 例外ハンドラー、レジスターの保存と復元。割り込みボタンを押している間に続けて入る NMI を、1 回押したこととしてまとめる処理 |
-| `video.c` | 内蔵ディスプレイ（512 × 342、1 ドット 1 ビット） |
-| `adb.c`、`adb_hw.h` | ADB のバス。機器を探し、見つけた機器に順に問い合わせ、受け取った R0 を、そのアドレスに登録された関数に渡す。`adb_command` のコマンドは、問い合わせの合間に送る（理由は `se30/HARDWARE.md` の「ADB」） |
-| `keyboard.c` | ADB のキーボード（アドレス 2）のキーコードから文字への変換（US 配列と JIS 配列、キーの繰り返し） |
-| `mouse.c` | ADB のマウス（アドレス 3）の動きとボタン |
-| `asc.c`、`asc.h`、`beep.c`、`pcm.c` | ASC（Apple Sound Chip）を FIFO のモードで使い、垂直同期の割り込みで FIFO に補充して、ベル（`beep.c`）と録音した音（`pcm.c`）を出す |
-| `serial.c` | SCC（Z85C30）のシリアル。受信も送信も、バッファーと割り込みで処理する |
-| `rtc.c` | 電池で動く時計（RTC。秒のカウンター）と PRAM（256 バイト） |
-| `floppy.c` | SWIM を IWM モードにして、ドライブのレジスターの状態を読み、コマンドを送る（出典は `se30/HARDWARE.md` の「SWIM」と、ファイルの先頭のコメント） |
-| `scsi.c` | SCSI（NCR 53C80）。1 バイトずつ REQ と ACK を動かして読む。割り込みは使わない（くわしくは `se30/HARDWARE.md` の「SCSI」） |
-| `romicon.c` | ROM の中の起動のアイコンを読む |
-| `ramscan.c`、`ramscan.h` | 物理 RAM がどこにあるかを 1MB ごとに調べる。8MB の窓（下の「MMU とキャッシュ」）の外も読み書きする。書いた値は、調べ終えるまでに元に戻す（途中で止めると、調べるための値が RAM に残ることがある） |
-| `addr32.c`、`addr32.h` | 起動のときに 32 ビットのアドレスに切り替え、使える RAM の範囲を調べる（下の「32 ビットへの切り替え」） |
-| `mode32.c` | 32 ビットのモードで、画面と RAM を調べる（`mode32` コマンド）。RAM を調べる処理は `ramscan.c` のものを使う |
-| `mac.h`、`machine.h` | ローメモリ変数と機種の定数 |
-| `HARDWARE.md` | SE/30 のハードウェアの値と出典 |
-| `ASC.md` | ASC の使い方（FIFO とウェーブテーブルで音を鳴らす手順と、コードの例） |
+| `boot.S` | Boot blocks. They load the program with the ROM's floppy driver (.Sony), eject the floppy, and jump to the program |
+| `crt0.S`, `stage2.ld` | `crt0.S` is the program's entry point. It masks interrupts, switches the stack to the program's area, clears .bss (the area for uninitialized variables) to 0, and calls `main`. `stage2.ld` is the linker script |
+| `platform.c` | Initialization, restart, RAM size |
+| `via.c`, `via.h` | VIA initialization and the timer (accumulates timer 2 of VIA1 into a 32-bit counter) |
+| `irq.c`, `irq.h`, `vectors.S` | Interrupt handlers, the vector table, and interrupt counts |
+| `trap.c`, `trapent.S` | Exception handlers, and saving and restoring registers. Also treats the NMIs that keep arriving while the interrupt button is held as one press |
+| `video.c` | The built-in display (512 × 342, 1 bit per pixel) |
+| `adb.c`, `adb_hw.h` | The ADB bus. Finds the devices, polls them in turn, and passes each R0 received to the function registered for that address. Commands from `adb_command` are sent between polls (the reason is in "ADB" in `se30/HARDWARE.md`) |
+| `keyboard.c` | Converts key codes from the ADB keyboard (address 2) to characters (US and JIS layouts, key repeat) |
+| `mouse.c` | Movement and button of the ADB mouse (address 3) |
+| `asc.c`, `asc.h`, `beep.c`, `pcm.c` | Use the ASC (Apple Sound Chip) in FIFO mode, refilling the FIFO in the vertical sync interrupt, to play the bell (`beep.c`) and recorded sound (`pcm.c`) |
+| `serial.c` | Serial ports of the SCC (Z85C30). Both receiving and sending use buffers and interrupts |
+| `rtc.c` | The battery-powered real-time clock (RTC, a counter of seconds) and PRAM (256 bytes) |
+| `floppy.c` | Puts the SWIM in IWM mode, reads the drive registers, and sends commands (sources are in "SWIM" in `se30/HARDWARE.md` and in the comment at the top of the file) |
+| `scsi.c` | SCSI (NCR 53C80). Reads one byte at a time by handling REQ and ACK. No interrupts are used (details are in "SCSI" in `se30/HARDWARE.md`) |
+| `romicon.c` | Reads the startup icon from the ROM |
+| `ramscan.c`, `ramscan.h` | Looks for physical RAM in 1MB steps. It also reads and writes outside the 8MB window ("MMU and caches" below). Changed values are restored by the end of the scan (if it is stopped midway, test values may remain in RAM) |
+| `addr32.c`, `addr32.h` | At startup, switches to 32-bit addresses and finds the ranges of usable RAM ("Switching to 32-bit mode" below) |
+| `mode32.c` | Checks the screen and RAM in 32-bit mode (the `mode32` command). It uses the RAM scan in `ramscan.c` |
+| `mac.h`, `machine.h` | Low-memory variables and machine constants |
+| `HARDWARE.md` | Hardware facts about the SE/30 and their sources |
+| `ASC.md` | How to use the ASC (steps and sample code for playing sound with the FIFO and with wavetables) |
 
-`ramscan.c` は、CPU のトランスペアレント変換（TT1）を一時的に使います。その間は、データのキャッシュを止めます。TT1 の範囲のアドレスは MMU の変換を通らないので、物理アドレスをそのまま読み書きできます。
+`ramscan.c` temporarily uses transparent translation (TT1) in the CPU, and turns off the data cache during that time. Addresses in the TT1 range bypass the MMU's translation, so physical addresses can be read and written directly.
 
-## CPU ごとの部分（`m68030/`）
+## CPU-specific part (`m68030/`)
 
-`Makefile` の `CPU` で選びます。68030 を使う機種なら、機種が違ってもそのまま使えます。
+Selected with `CPU` in the `Makefile`. It can be used unchanged on any machine with a 68030.
 
-| ファイル | 内容 |
+| File | Contents |
 |---|---|
-| `m68030/mmu.c` | MMU（PMMU）とキャッシュのレジスターを `pmove` / `movec` で読み、変換テーブルをたどって表示する（`cpu.h`。表示の関数は、読むだけで書き換えない）。データのキャッシュを止める関数と、物理アドレスを直接見る窓（`cpu_phys_window`。TT1 を一時的に使い、その間はデータのキャッシュを止める）もある |
+| `m68030/mmu.c` | Reads the MMU (PMMU) and cache registers with `pmove` / `movec`, and walks the translation table to display it (`cpu.h`. The display functions only read and change nothing). It also has functions to turn off the data cache and to open a window onto physical addresses (`cpu_phys_window`, which temporarily uses TT1 with the data cache turned off) |
 
-## ツール（`tools/se30/`）
+## Tools (`tools/se30/`)
 
-| ファイル | 内容 |
+| File | Contents |
 |---|---|
-| `mkfloppy.py` | ブートブロックとプログラムから、フロッピーイメージを作る |
-| `writefloppy.py` | イメージを本物の 1.44MB のフロッピーに書く。ディスクの中身はすべて消え、Windows からは読めなくなる。Windows の管理者のコマンドプロンプトで実行する |
-| `play.lua` | MAME の調査用。指定したフレームでキーを送り、画面を保存する |
-| `jis.cfg` | MAME で日本語キーボードの「¥」と「ろ」のキーを使うための割り当て（`mame macse30 -ctrlr jis`） |
+| `mkfloppy.py` | Makes a floppy image from the boot blocks and the program |
+| `writefloppy.py` | Writes the image to a real 1.44MB floppy. Everything on the disk is erased, and Windows can no longer read it. Run it from a Windows administrator Command Prompt |
+| `play.lua` | For investigation in MAME. Sends keys at given frames and saves the screen |
+| `jis.cfg` | Key map that makes the "¥" and "ろ" keys of a Japanese keyboard work in MAME (`mame macse30 -ctrlr jis`) |
 
-## 割り込み
+## Interrupts
 
-68030 の割り込みと例外のベクター（割り込みの自動ベクター 24〜31 と、例外の 2〜63）を、すべて hal の処理に向けています。
+All the 68030 interrupt and exception vectors (interrupt autovectors 24 to 31, and exceptions 2 to 63) point to code in hal.
 
-| レベル | つながっている回路 | 扱い |
+| Level | Connected to | Handling |
 |---|---|---|
-| スプリアス | （受け付けている途中で要求が消えたとき） | 数えるだけ |
-| 1 | VIA1：ADB のシフトレジスター、RTC の 1 秒、60.15Hz の VBL、タイマー | ADB だけ使う。ほかの要因は消して数える |
-| 2 | VIA2：スロット（内蔵ビデオの垂直同期、PDS（拡張スロット）のカード）、SCSI、ASC、タイマー | 垂直同期（ベルの音の補充を含む）だけ使う。実機で 59.83Hz、MAME では 2 フレームに 1 回 |
-| 3 | つながっていない | 数えるだけ |
-| 4 | SCC（シリアル） | `serial_irq` に渡す。処理されなければ、要因を残して、SCC の割り込みをマスクする |
-| 5、6 | つながっていない | 数えるだけ |
-| 7 | 割り込みボタン（NMI） | 続けて入る NMI を 1 回の押下にまとめ、押すごとに 1 回だけ、例外と同じ処理に入れる |
+| Spurious | (when the request disappears while being acknowledged) | Only counted |
+| 1 | VIA1: ADB shift register, RTC 1-second signal, 60.15Hz VBL, timers | Only ADB is used. Other causes are cleared and counted |
+| 2 | VIA2: slots (vertical sync of the built-in video, cards in the PDS (expansion slot)), SCSI, ASC, timers | Only vertical sync is used (this includes refilling the bell sound). 59.83Hz on real hardware, once every 2 frames in MAME |
+| 3 | Not connected | Only counted |
+| 4 | SCC (serial) | Passed to `serial_irq`. If it is not handled, the cause is recorded and SCC interrupts are masked |
+| 5, 6 | Not connected | Only counted |
+| 7 | Interrupt button (NMI) | NMIs that arrive in a row are merged into one press, and each press enters the same path as an exception once |
 
-- **割り込みボタン**：SE/30 の実機では、ボタンを押している間ずっと NMI が入り続けます（ハンドラーがすぐ戻る形で約 13µs に 1 回。0.2 秒押すと 1 万回以上）。
-  - ハンドラーの `trap_nmi_entry` は、前の NMI から 50ms 未満なら、同じ押下の続きとみなし、NMI の数だけを数えてすぐ戻ります。
-  - 時間は、VIA1 のタイマー 2 の上位バイトで測ります（下位バイトは使いません）。上位バイトは約 84ms で一周するので、垂直同期が 3 回以上進んでいれば、50ms 以上たったとみなします。
-  - 以前は下位バイトも読んでいました。しかし、上位と下位を別々に読む間に、下位バイトが 0 から 255 に戻って上位バイトが 1 減ると、読んだ値が 256 カウントずれました。そのため、1 回押しただけでも、何十回も押したと数えていました。
-- **垂直同期の割り込み**：ROM が動いていたときの割り込みの要求が残っているので、割り込みを許可する前に、その要求を一度消します。消さないと、割り込みが入りません（実機で確かめました）。
-  - しくみ：内蔵ビデオの割り込みは、PAL（UI6）の `IRQ*(6)` から GLUE を通って、VIA2 CA1 に入ります。UI6 は、`VSYNC*` が下がると割り込みの要求を出して、そのまま保ちます。VIA1 PB6（`VSYNCEN*`）を 1 にすると、UI6 は要求を消します。
-  - 1 フレームは 704 ドット × 372 行で、計算すると 15.6672MHz ÷（704 × 372）= 約 59.82Hz です。実機で測った値は 59.83Hz でした（MAME の 370 行 = 60.15Hz とは違います）。資料にある 60.15Hz は、画面と同期しない別の割り込み（VIA1 CA1）のことです（[`se30/HARDWARE.md`](se30/HARDWARE.md) の「垂直同期」）。
-  - 出典：つながりは、SE/30 の回路図（[CayMac-Team/Schematics](https://github.com/CayMac-Team/Schematics)）で確かめました。割り込みの出し方と 1 フレームの行数は、[TheRealBolle/SE30](https://github.com/TheRealBolle/SE30) にある PAL の JEDEC ファイル（`UI6_16v8.JED`、`UG6_16v8.JED`）を論理式に戻して確かめ、実機でも測りました。
+- **Interrupt button**: on a real SE/30, NMIs keep arriving for as long as the button is held (about one every 13µs with a handler that returns immediately; more than 10,000 for a 0.2-second press).
+  - The handler, `trap_nmi_entry`, treats an NMI less than 50ms after the previous one as part of the same press; it just counts it and returns.
+  - Time is measured with the high byte of timer 2 of VIA1 (the low byte is not used). The high byte wraps around in about 84ms, so if 3 or more vertical syncs have passed, the handler assumes that 50ms or more have gone by.
+  - The low byte used to be read too. But the two bytes are read separately, and if the low byte wrapped from 0 to 255 in between, taking 1 off the high byte, the value read was off by 256 counts. As a result, a single press was counted as dozens.
+- **Vertical sync interrupt**: an interrupt request from when the ROM was running is still pending, so it is cleared once before interrupts are enabled. Otherwise the interrupt never arrives (confirmed on real hardware).
+  - How it works: the interrupt of the built-in video goes from `IRQ*(6)` of a PAL (UI6) through the GLUE to VIA2 CA1. When `VSYNC*` falls, UI6 raises an interrupt request and holds it. Setting VIA1 PB6 (`VSYNCEN*`) to 1 makes UI6 clear the request.
+  - One frame is 704 dots × 372 lines, which works out to 15.6672MHz ÷ (704 × 372) = about 59.82Hz. The value measured on real hardware was 59.83Hz (this differs from MAME, which uses 370 lines = 60.15Hz). The 60.15Hz in the documentation is a different interrupt (VIA1 CA1) that is not synchronized with the screen ("Vertical sync" in [`se30/HARDWARE.md`](se30/HARDWARE.md)).
+  - Sources: the connections were checked in the SE/30 schematics ([CayMac-Team/Schematics](https://github.com/CayMac-Team/Schematics)). How the interrupt is raised and the number of lines per frame were checked by converting the PAL JEDEC files in [TheRealBolle/SE30](https://github.com/TheRealBolle/SE30) (`UI6_16v8.JED`, `UG6_16v8.JED`) back to logic equations, and measured on real hardware.
 
-## シリアル（`serial.c`）
+## Serial ports (`serial.c`)
 
-- SE/30 には、SCC の 2 つのチャンネルにつながったポートが 2 つあります（Apple の資料では、モデムポート = チャンネル A、プリンターポート = チャンネル B）。使うポートは一度に 1 つです。
-- 通信の形式は、8 ビット、パリティなし、ストップビット 1 です。受信は 1 文字ごとの割り込みでバッファー（1KB）にため、送信はバッファー（4KB）に入れて割り込みで送ります。送信のバッファーがいっぱいのときだけ、空くまで待ちます。
-- RTxC 端子には、VIA1 ポート A のビット 3 が 0 のとき、3.672MHz が入ります（Apple の *Guide to the Macintosh Family Hardware* 2nd ed. の表 4-5 と 10 章）。
-- 時定数は、クロックを 3.6864MHz（115200 × 32）として計算しています。実際のクロックは 3.672MHz なので、どの速さも計算より約 0.4% 遅くなります。この程度のずれは、非同期の通信では問題になりません（実機で、PC と両方のポートで送受信できました）。
-- 300〜57600bps は、SCC の中のボーレート発生器を使います（時定数 = 115200 ÷ 速さ − 2）。使えるのは、115200 を割り切れる速さだけです。この範囲のうち、実機で確かめたのは 9600bps だけです。
-- 115200bps と 230400bps は、ボーレート発生器を使わず、RTxC をそのままクロックに使います。115200bps は RTxC ÷ 32、230400bps は RTxC ÷ 16 です。MAME はこの形を再現していないので、実機でしか試せません（実機では、2026-11-29 に両方のポートで動きました）。
-- Mac のシリアルポートは、RS-422 の mini-DIN8 です。RS-232 の PC につなぐときの配線は、下の「ケーブルの配線」にあります。
-- MAME の SE/30 では、チャンネル A の名前が `printer`、B が `modem` になっています（Apple の資料と逆）。
+- The SE/30 has two ports, connected to the two channels of the SCC (in Apple's documentation, modem port = channel A, printer port = channel B). One port is used at a time.
+- The format is 8 bits, no parity, 1 stop bit. Receiving uses one interrupt per character and a 1KB buffer; sending goes through a 4KB buffer and interrupts. Only when the send buffer is full does the caller wait for space.
+- The RTxC pin receives 3.672MHz when bit 3 of VIA1 port A is 0 (table 4-5 and chapter 10 of Apple's *Guide to the Macintosh Family Hardware*, 2nd ed.).
+- Time constants are calculated as if the clock were 3.6864MHz (115200 × 32). The real clock is 3.672MHz, so every speed is about 0.4% slower than calculated. An error of this size does not matter for asynchronous communication (on real hardware, both ports could exchange data with a PC).
+- 300 to 57600bps use the baud rate generator in the SCC (time constant = 115200 ÷ speed − 2). Only speeds that divide 115200 evenly can be used. In this range, only 9600bps has been tested on real hardware.
+- 115200bps and 230400bps use RTxC directly as the clock instead of the baud rate generator: RTxC ÷ 32 for 115200bps and RTxC ÷ 16 for 230400bps. MAME does not emulate this, so it can only be tested on real hardware (it worked on both ports on 2026-11-29).
+- The Mac's serial ports are RS-422 on mini-DIN8 connectors. The wiring for an RS-232 PC is in "Cable wiring" below.
+- In MAME's SE/30, channel A is named `printer` and B is named `modem` (the opposite of Apple's documentation).
 
-### ケーブルの配線
+### Cable wiring
 
-一端が mini-DIN8 のオス、もう一端が DB9 のメスのケーブルです。DB9 の側を、PC の RS-232 ポートか、USB シリアル変換器（DB9 オス）に挿します。2026-11-29 に、このケーブルで、両方のポートとも 230400bps まで動きました。
+The cable has a male mini-DIN8 at one end and a female DB9 at the other. Plug the DB9 end into the RS-232 port of a PC or a USB serial adapter (male DB9). This cable worked up to 230400bps on both ports on 2026-11-29.
 
-RS-422 は差動の信号ですが、その片側（− 側）だけを RS-232 の受信器に入れています。正式なつなぎ方ではありませんが、短いケーブルならこれで通信できます。
+RS-422 uses differential signals, but only one side of each pair (the − side) is fed to the RS-232 receiver. This is not the proper way to connect them, but it works over a short cable.
 
-SE/30 本体のポート（メス）を、正面から見た図です。ケーブル側のオスをピンの先から見ると、左右が逆になります。
+This is the port on the SE/30 (female) seen from the front. Looking at the tips of the pins on the cable's male plug, left and right are reversed.
 
 ```
       8     7     6
@@ -148,146 +150,146 @@ SE/30 本体のポート（メス）を、正面から見た図です。ケー�
          (notch)
 ```
 
-| mini-DIN8 | 信号 | DB9 メス（PC） | 信号 | 接続 |
+| mini-DIN8 | Signal | DB9 female (PC) | Signal | Connection |
 |---|---|---|---|---|
-| 3 | TxD− | 2 | RxD | 必須 |
-| 5 | RxD− | 3 | TxD | 必須 |
-| 4 | GND | 5 | GND | 必須 |
-| 8 | RxD+ | 5 | GND | 必須（mini-DIN8 の 4 番と一緒に、DB9 の 5 番へ） |
-| 1 | HSKo | 8 | CTS | 任意（フロー制御。woshell は今は使わない） |
-| 2 | HSKi | 7 | RTS | 任意（フロー制御。woshell は今は使わない） |
-| 6 | TxD+ | — | — | つながない（線の先を絶縁する） |
-| 7 | GPi | — | — | つながない（線の先を絶縁する） |
+| 3 | TxD− | 2 | RxD | Required |
+| 5 | RxD− | 3 | TxD | Required |
+| 4 | GND | 5 | GND | Required |
+| 8 | RxD+ | 5 | GND | Required (to DB9 pin 5, together with mini-DIN8 pin 4) |
+| 1 | HSKo | 8 | CTS | Optional (flow control; woshell does not use it at present) |
+| 2 | HSKi | 7 | RTS | Optional (flow control; woshell does not use it at present) |
+| 6 | TxD+ | — | — | Leave unconnected (insulate the end of the wire) |
+| 7 | GPi | — | — | Leave unconnected (insulate the end of the wire) |
 
-- 市販の mini-DIN8 のケーブルを切って使うときは、線の色とピンの対応が製品ごとに違うので、テスターで 1 本ずつ確かめてください。
-- できあがったら、表のとおりにつながっていることと、隣どうしがショートしていないことをテスターで確かめてから挿してください。
+- If you cut a ready-made mini-DIN8 cable, check each wire with a multimeter: which color goes to which pin differs between products.
+- Before plugging in the finished cable, use a multimeter to check that it is wired as in the table and that no neighboring pins are shorted.
 
-## RTC と PRAM（`rtc.c`）
+## RTC and PRAM (`rtc.c`)
 
-- VIA1 ポート B の 3 本（ビット 0 = データ、ビット 1 = クロック、ビット 2 = 選択）を使い、上位ビットから 1 ビットずつ送受信します。1 回の通信（約 100µs）の間は、割り込みをマスクします。
-- 時刻は、1904 年 1 月 1 日 0 時からの秒数です。時差（タイムゾーン）は持ちません。32 ビットの秒数は、2040 年 2 月に一周して 0 に戻ります。
-- 秒は 1 バイトずつ読むので、途中で桁が上がることがあります。そのため、2 回続けて同じ値になるまで読みます。
-- 書くときは、書き込み禁止を外してから書き、書いたあとで禁止に戻します。
-- 本体の電池が切れていると、電源を入れるたびに、時計（RTC）は 0 から数え始めます。PRAM の内容は、ROM が既定の値に初期化し直します。
+- Three lines of VIA1 port B (bit 0 = data, bit 1 = clock, bit 2 = select) transfer one bit at a time, most significant bit first. Interrupts are masked during each transaction (about 100µs).
+- The time is the number of seconds since 0:00 on January 1, 1904, with no time zone. The 32-bit counter wraps back to 0 in February 2040.
+- The seconds are read one byte at a time, so a carry can happen in between. The value is therefore read until it is the same twice in a row.
+- For writing, write protection is removed first and set again afterwards.
+- If the machine's battery is dead, the real-time clock (RTC) starts counting from 0 at each power-on, and the ROM reinitializes PRAM to its default values.
 
-## ROM の起動のアイコン（`romicon.c`）
+## The ROM's startup icon (`romicon.c`)
 
-- 対象は、SE/30 の ROM（先頭 4 バイトのチェックサムが `$9722 1136` のもの）だけです。チェックサムが合わない ROM では読みません。
-- ROM の先頭から `$1948` バイトの位置に、32 × 32 の絵（128 バイト）があり、続く `$19C8` バイトの位置にマスクがあります。
-- MAME の起動の画面に出ているアイコンと、ROM の中の並びを照らし合わせて見つけました。この絵とマスクで描くと、ROM が描いた画面と 1 ドットも違いません。
-- ROM の位置は、ローメモリ変数 `ROMBase`（`$2AE`）から取ります。
-- 絵そのものは、このリポジトリーには入っていません。
+- This works only with the SE/30 ROM (the one whose first 4 bytes, the checksum, are `$9722 1136`). With any other checksum, nothing is read.
+- A 32 × 32 picture (128 bytes) is `$1948` bytes from the start of the ROM, followed by its mask at `$19C8` bytes.
+- They were found by comparing the icon on MAME's startup screen with the patterns in the ROM. Drawn with this picture and mask, the result matches the screen drawn by the ROM pixel for pixel.
+- The location of the ROM comes from the low-memory variable `ROMBase` (`$2AE`).
+- The picture itself is not included in this repository.
 
-## MMU とキャッシュ（ROM が設定した状態）
+## MMU and caches (as set up by the ROM)
 
-ROM がブートブロックを実行するときの状態です（woshell は、このあと 32 ビットに切り替えます。下の「32 ビットへの切り替え」）。24 ビットのまま動いていたバージョンの woshell の `mmu` コマンドで読みました。MAME（2026-11-19）で読み、TC、CRP、変換テーブルは実機（2026-11-20）でも同じでした。ROM がすでに MMU を有効にしていて、プログラムはその変換の上で動いています。
+This is the state when the ROM runs the boot blocks (woshell then switches to 32-bit mode; see "Switching to 32-bit mode" below). It was read with the `mmu` command of a woshell version that stayed in 24-bit mode. The values were read in MAME (2026-11-19), and TC, CRP and the translation table were the same on real hardware (2026-11-20). The ROM has already turned on the MMU, and the program runs on top of that translation.
 
-| レジスター | 値 | 意味 |
+| Register | Value | Meaning |
 |---|---|---|
-| TC | `$80F8 4500` | 変換は有効。ページは 32KB。**IS 8**（論理アドレスの上位 8 ビットを無視する。つまり 24 ビットのアドレス）。表の 1 段目は 4 ビット（TIA）、2 段目は 5 ビット（TIB）で引く |
-| CRP | `$7FFF 0002 $4080 0050` | 1 段目の表のアドレスと形（1 項目 4 バイトの短い形）。**表は ROM の中**（`$4080 0050`）にある |
-| TT0 / TT1 | `0` | 起動したときは、トランスペアレント変換を使っていない（`ramscan` と `cpu_phys_window` が一時的に TT1 を使う） |
-| CACR | `$0000 2901` | データのキャッシュと命令のキャッシュが**どちらも有効** |
+| TC | `$80F8 4500` | Translation enabled. 32KB pages. **IS 8** (the top 8 bits of a logical address are ignored, that is, 24-bit addresses). The first level of the table is indexed by 4 bits (TIA), the second by 5 bits (TIB) |
+| CRP | `$7FFF 0002 $4080 0050` | Address and format of the first-level table (short format, 4 bytes per entry). **The table is in the ROM** (`$4080 0050`) |
+| TT0 / TT1 | `0` | Transparent translation is not used at startup (`ramscan` and `cpu_phys_window` use TT1 temporarily) |
+| CACR | `$0000 2901` | The data cache and the instruction cache are **both enabled** |
 
-論理アドレスの下位 24 ビットは、次のように物理アドレスに変換されます。行き先は、変換テーブルの 1 段目で 1MB ごとに決まります。
+The low 24 bits of a logical address are translated to physical addresses as follows. The first level of the table decides the destination for each 1MB.
 
-| 論理アドレス（24 ビット） | 物理アドレス | 中身 |
+| Logical address (24-bit) | Physical address | Contents |
 |---|---|---|
-| `$000000-$7FFFFF` | `$0000 0000-$007F FFFF`（同じ） | RAM（8MB の窓） |
+| `$000000-$7FFFFF` | `$0000 0000-$007F FFFF` (the same) | RAM (the 8MB window) |
 | `$800000-$8FFFFF` | `$4080 0000-$408F FFFF` | ROM |
-| `$900000-$EFFFFF` | スロットごとに 1MB ずつ、`$F900 0000`、`$FA00 0000`、…、`$FE00 0000` から（キャッシュしない） | NuBus のスロット 9〜E の空間。内蔵ビデオはスロット E（`ScrnBase` は、MAME でも実機でも `$FEE0 8040`。24 ビットのモードでは、物理 `$FE00 8040` になる） |
-| `$F00000-$FFFFFF` | `$50F0 0000-$50FF FFFF`（キャッシュしない） | I/O（VIA `$50F0 0000`、SCC `$50F0 4000` など） |
+| `$900000-$EFFFFF` | 1MB per slot, from `$F900 0000`, `$FA00 0000`, …, `$FE00 0000` (not cached) | The spaces of NuBus slots 9 to E. The built-in video is slot E (`ScrnBase` is `$FEE0 8040` both in MAME and on real hardware. In 24-bit mode, this becomes physical `$FE00 8040`) |
+| `$F00000-$FFFFFF` | `$50F0 0000-$50FF FFFF` (not cached) | I/O (VIA `$50F0 0000`, SCC `$50F0 4000` and so on) |
 
-- 上位 8 ビットを無視するので、`$4080 0000`（ROM）や `$50F0 0000`（VIA）のような 32 ビットの形のアドレスも、そのまま正しい回路を指します。今のプログラムが 32 ビットの形のアドレスを使えているのは、このためです。
-- RAM は、8MB の窓までしか見えません。8MB を超える RAM を使うには、32 ビットのアドレスに切り替える必要があります（下の「32 ビットへの切り替え」）。
-- I/O とビデオにはキャッシュしない印が付いているので、データのキャッシュが有効でも、レジスターや VRAM（ビデオの RAM）を直接読み書きできます。
-- 変換テーブルは ROM の中にあって書き換えられません。自分で決めた変換にするときは、RAM に新しい変換テーブルを作り、CRP と TC を差し替えます。その際、今使っているアドレス（RAM、ROM、VIA、SCC、ASC、VRAM、ローメモリ変数が指す先）が、差し替えたあともすべて同じ場所を指すようにします。32 ビットに切り替えるだけなら、ROM が持っている変換テーブルを使えます（実機でも確かめました）。
-- 24 ビット / 32 ビットのアドレスモードと、MMU の ON / OFF は別のものです。モードは「アドレスの何ビットを使うか」という Mac OS の決まりです。SE/30 の ROM は、24 ビットのモードを MMU の設定（IS 8 で上位 8 ビットを無視する）で実現しています。そのため SE/30 では、24 ビットのモードの間、MMU は必ず ON になります。
-- SE/30（と IIx・IIcx）の ROM は、32 ビットのアドレスに対応していないことで知られています。ただし、SE/30 の ROM の中には、32 ビット用の MMU の設定と切り替えるルーチンが入っています（下の「32 ビットへの切り替え」）。Mac OS では、32 ビットのモードへは、System が読み込む拡張（MODE32 など）が後から切り替えます。woshell は System より前にブートブロックから動くので、起動のときに自分で切り替えます。
+- Because the top 8 bits are ignored, addresses in 32-bit form such as `$4080 0000` (ROM) and `$50F0 0000` (VIA) also point to the right circuits. This is why the program can already use addresses in 32-bit form.
+- Only the first 8MB of RAM can be seen through the window. To use more, you have to switch to 32-bit addresses ("Switching to 32-bit mode" below).
+- I/O and video are marked as not cacheable, so registers and VRAM (video RAM) can be accessed directly even with the data cache on.
+- The translation table is in the ROM and cannot be changed. To use a translation of your own, build a new table in RAM and replace CRP and TC. Every address in use (RAM, ROM, VIA, SCC, ASC, VRAM and whatever the low-memory variables point to) must still point to the same place afterwards. If you only want to switch to 32-bit mode, you can use the translation table that the ROM already has (confirmed on real hardware too).
+- The 24-bit / 32-bit addressing mode and turning the MMU on or off are separate things. The mode is a Mac OS convention about how many bits of an address are used. The SE/30 ROM implements 24-bit mode through an MMU setting (IS 8 ignores the top 8 bits), so on the SE/30 the MMU is always on in 24-bit mode.
+- The ROM of the SE/30 (and the IIx and IIcx) is known for not supporting 32-bit addresses. However, the SE/30 ROM does contain MMU settings for 32-bit mode and a routine to switch to it ("Switching to 32-bit mode" below). In Mac OS, an extension loaded by the System (such as MODE32) switches to 32-bit mode later. woshell starts from the boot blocks, before the System, so it does the switch itself at startup.
 
-## RAM の量（MemTop と BufPtr）
+## Amount of RAM (MemTop and BufPtr)
 
-MAME で RAM の量を変えて読んだ値です（2026-11-19。`ramscan` と、ローメモリ変数を直接読んで確かめました）。
+These values were read in MAME with different amounts of RAM (2026-11-19, using `ramscan` and by reading the low-memory variables directly).
 
 | | 8MB | 32MB |
 |---|---|---|
-| `MemTop`（$108） | `$0080 0000` | **`$0200 0000`** |
-| `BufPtr`（$10C） | `$007F FD00` | **`$007F FD00`** |
-| 起動のときのスタック | `$003F FBFC` | `$003F FBFC` |
-| MMU | 24 ビット（8MB の窓） | 24 ビット（8MB の窓）のまま |
+| `MemTop` ($108) | `$0080 0000` | **`$0200 0000`** |
+| `BufPtr` ($10C) | `$007F FD00` | **`$007F FD00`** |
+| Stack at startup | `$003F FBFC` | `$003F FBFC` |
+| MMU | 24-bit (8MB window) | Still 24-bit (8MB window) |
 
-- **`MemTop` は、ROM が見つけた物理 RAM の全量**です。24 ビットのモードでも、8MB で頭打ちになりません。8MB の窓に収める調整は、`BufPtr`（使える範囲の終わり）と、起動のときのスタックの位置で行っています。
-- 窓の外の物理 RAM（32MB なら物理 8〜32MB）は、`ramscan 0x800000, 0x4000000` で実際に読み書きできることを確かめました。
-- MAME の SE/30 は、RAM を物理アドレス 0 から続けて置きます。それより上には、同じ RAM が繰り返して見えます（ミラー）。MAME で選べる RAM の量は、2MB、8MB、32MB、64MB、96MB、128MB です（`-ramsize` に `2M` などと渡します）。
+- **`MemTop` is the total amount of physical RAM found by the ROM**. It is not capped at 8MB even in 24-bit mode. The adjustment to fit the 8MB window is made in `BufPtr` (the end of the usable range) and in the position of the stack at startup.
+- `ramscan 0x800000, 0x4000000` confirmed that physical RAM outside the window (physical 8 to 32MB with 32MB) can actually be read and written.
+- MAME's SE/30 places RAM contiguously from physical address 0. Above it, the same RAM appears repeatedly (mirrors). The amounts of RAM you can choose in MAME are 2MB, 8MB, 32MB, 64MB, 96MB and 128MB (pass `2M` and so on to `-ramsize`).
 
-### 実機の RAM
+### RAM on real hardware
 
-実機（20MB 積んでいる）の ROM は、8MB しか見つけていません。以前読んだ `MemTop` は `$0080 0000`（8MB）でした。ROM は MAME と同じものです。
+On the test machine (20MB installed), the ROM finds only 8MB: `MemTop` was `$0080 0000` (8MB) when it was read earlier. The ROM is the same as the one used in MAME.
 
-2026-12-31 に、実機の `ramscan`（24 ビットのモード）で物理 128MB までを調べた結果です。0〜8MB は、ROM が見つけた範囲です。
+These are the results of `ramscan` (in 24-bit mode) on real hardware up to physical 128MB, on 2026-12-31. 0 to 8MB is the range found by the ROM.
 
-| 物理アドレス | 中身 |
+| Physical address | Contents |
 |---|---|
-| 0〜8MB | ROM が見つけた RAM |
-| 8〜12MB | 0〜4MB のミラー |
-| 12〜16MB | 別の RAM |
-| 16〜128MB | 0〜16MB のミラー（16MB ごとに繰り返す） |
+| 0 to 8MB | RAM found by the ROM |
+| 8 to 12MB | Mirror of 0 to 4MB |
+| 12 to 16MB | Other RAM |
+| 16 to 128MB | Mirrors of 0 to 16MB (repeating every 16MB) |
 
-- v0.3.0 までの `ramscan` は、実機で 16MB より上を調べると止まりました。2026-12-27 に、原因と考えられる次の 2 つを直したところ、最後まで調べられるようになりました。どちらが原因だったかは、分けて試していないのでわかりません。
-  - 窓（TT1）の中への書き込みは、データのキャッシュに入りません。窓を 16MB ごとに移すと、キャッシュに残った古いスタックや変数の値を読むおそれがありました。窓を開いている間は、データのキャッシュを止めるようにしました（`cpu_phys_window`）。
-  - 各ブロックの `$100` を読み書きしていたので、ブロック 0 とそのミラーでは、ローメモリ変数（`ScreenRow` など）を一時的に書き換えていました。そこで、読み書きする位置を、各ブロックの `$000F 0000`（woshell より上）に移しました。
-- 24 ビットのモードで見える RAM は、ミラーを除くと 12MB です。残りの 8MB も、次の「32 ビットへの切り替え」の方法で見えます。
+- Up to v0.3.0, `ramscan` hung on real hardware when scanning above 16MB. On 2026-12-27, two likely causes were fixed, and it can now scan to the end. Which of them was the cause is not known, because they were not tried separately.
+  - Writes inside the window (TT1) do not go into the data cache. When the window moved in 16MB steps, old values of the stack or variables left in the cache might have been read. The data cache is now turned off while the window is open (`cpu_phys_window`).
+  - It used to read and write `$100` in each block, so in block 0 and its mirrors it temporarily overwrote low-memory variables (`ScreenRow` and others). The location was moved to `$000F 0000` in each block (above woshell).
+- Without the mirrors, 12MB of RAM is visible in 24-bit mode. The remaining 8MB can also be seen with the method in the next section, "Switching to 32-bit mode".
 
-### 32 ビットへの切り替え
+### Switching to 32-bit mode
 
-SE/30 の ROM は、32 ビット用の MMU の設定と、切り替えるルーチンも持っています（ROM の動きを調べた結果です。`se30/HARDWARE.md` の「24 ビットと 32 ビットのモード」）。そのため、変換テーブルを自分で作る必要はありません。woshell は、起動のときにこのルーチンで 32 ビットに切り替え、そのまま動きます（`addr32.c`）。
+The SE/30 ROM also has MMU settings for 32-bit mode and a routine to switch to it (found by studying what the ROM does; see "24-bit and 32-bit modes" in `se30/HARDWARE.md`), so there is no need to build your own translation table. woshell uses this routine at startup to switch to 32-bit mode, and stays there (`addr32.c`).
 
-SE/30 の RAM は、バンク A と B の 2 つに分かれています。バンク B が見え始める物理アドレス（バンクの境目）は、VIA2 のポート A のビット 7-6（PA7-6）で決まります。
+RAM in the SE/30 is divided into two banks, A and B. Bits 7-6 of VIA2 port A (PA7-6) set the physical address where bank B begins (the bank boundary).
 
-起動のときは、`platform_init` の中で次の順に切り替えます。
+At startup, `platform_init` switches in this order:
 
-1. ROM のルーチンで 32 ビットにし、`ScrnBase` のアドレスで画面を読み書きできることを確かめる
-2. PA7-6 を `11` にして、バンク B の先頭を `$0400 0000` に移す
-3. 物理 0〜128MB を 1MB ごとに調べ、使える RAM の範囲の一覧を作る（`platform_ram_region`。`mem` コマンドで見られる）
+1. Switch to 32-bit mode with the ROM routine, and check that the screen can be read and written at the address in `ScrnBase`
+2. Set PA7-6 to `11` to move the start of bank B to `$0400 0000`
+3. Scan physical 0 to 128MB in 1MB steps and make a list of the usable RAM ranges (`platform_ram_region`. The `mem` command shows it)
 
-- 切り替えるルーチンがないとき、途中で例外が起きたとき、画面や RAM が正しく読み書きできないときは、元に戻して 24 ビットのまま動きます。このとき使える RAM は、8MB までです。
-- 32 ビットのモードでは、論理アドレスと物理アドレスが同じになります。`$5000 0000` から上（I/O と画面）は、キャッシュしません。
-- `reboot` は、24 ビットと元のバンクの境目に戻してから、ROM へ飛びます。
-- 切り替えないで動かしたいときは、`wsl make clean` のあと、`wsl make EXTRA_CFLAGS=-DSE30_ADDR24` でビルドします。
-- 起動のときの切り替えは、MAME（RAM 2MB、8MB、32MB）と実機（RAM 20MB）で確かめました（2026-12-31）。実機では、`$0000 0000` から 4MB と `$0400 0000` から 16MB の、合わせて 20MB を使えます。`reboot` で起動し直しても、同じように切り替わります。
+- If the ROM has no switching routine, if an exception occurs along the way, or if the screen or RAM cannot be read and written correctly, everything is put back and woshell runs in 24-bit mode. In that case, at most 8MB of RAM can be used.
+- In 32-bit mode, logical and physical addresses are the same. Addresses from `$5000 0000` up (I/O and the screen) are not cached.
+- `reboot` returns to 24-bit mode and the original bank boundary before jumping to the ROM.
+- To run without switching, run `wsl make clean` and then build with `wsl make EXTRA_CFLAGS=-DSE30_ADDR24`.
+- The switch at startup was tested in MAME (2MB, 8MB and 32MB of RAM) and on real hardware (20MB of RAM) (2026-12-31). On real hardware, 20MB can be used in total: 4MB from `$0000 0000` and 16MB from `$0400 0000`. It switches the same way after a restart with `reboot`.
 
-`mode32` コマンドは、32 ビットのモードを調べるためのものです。
+The `mode32` command is for examining 32-bit mode.
 
-| コマンド | 調べること |
+| Command | What it checks |
 |---|---|
-| `mode32` | 今のモード、画面の物理アドレス、バンクの境目（切り替えない） |
-| `mode32 1` | 画面。1 秒だけ白黒を反転する。24 ビットのまま動いているときは、`ScrnBase` の値のままでも画面が見えるかも調べる |
-| `mode32 2` | RAM。物理 0〜16MB を 1MB ごとに調べる |
-| `mode32 3` | VIA2 の PA7-6 を `11` にして、バンク B の先頭を `$0400 0000` に移してから、物理 0〜128MB を調べる |
+| `mode32` | The current mode, the physical address of the screen, and the bank boundary (does not switch) |
+| `mode32 1` | The screen. Inverts black and white for 1 second. When running in 24-bit mode, it also checks whether the screen can be seen with the value of `ScrnBase` as it is |
+| `mode32 2` | RAM. Scans physical 0 to 16MB in 1MB steps |
+| `mode32 3` | Sets PA7-6 of VIA2 to `11` to move the start of bank B to `$0400 0000`, then scans physical 0 to 128MB |
 
-- 24 ビットのまま動いているときは、一時的に 32 ビットにして調べ、終わると 24 ビットに戻ります。途中でバスエラーになったときも、割り込みボタンを押したときも戻ります。
-- `2` と `3`（と `ramscan`）は、調べている場所を画面の下の帯で示します（1MB = 4 ドット）。止まったときは、帯の先が止まった場所です。帯は 4 段で、上から順に「RAM の有無を調べる」「目印を書く」「目印を読む」「元に戻す」の各段階を表します。目印を書く段階だけは、右から左へ進みます。
-- 2026-12-27 に MAME（RAM 8MB と 32MB）で、2026-12-31 に実機（RAM 20MB）で確かめました。MAME はバンクの境目を再現していないので、`3` の結果は実機でしかわかりません。
+- When running in 24-bit mode, it switches to 32-bit mode temporarily and returns to 24-bit mode when done. It also returns after a bus error or a press of the interrupt button.
+- `2` and `3` (and `ramscan`) show the place being checked with a bar at the bottom of the screen (1MB = 4 pixels). If it hangs, the end of the bar shows where. The bar has 4 rows, which stand, from the top, for "check whether there is RAM", "write markers", "read markers" and "restore". Only the row for writing markers moves from right to left.
+- Tested in MAME (8MB and 32MB of RAM) on 2026-12-27 and on real hardware (20MB of RAM) on 2026-12-31. MAME does not emulate the bank boundary, so the results of `3` can only be seen on real hardware.
 
-24 ビットのまま動いていたバージョンでの、実機の結果です。
+These are the results on real hardware with a version that stayed in 24-bit mode.
 
-- `mode32`：起動したときの PA7-6 は `01` で、バンク B は 4MB から始まります。
-- `mode32 1`：32 ビットの間に画面へ書いた値を、すべて正しく読み戻せました。物理 `$FE00 8040` でも、`ScrnBase` の値（`$FEE0 8040`）のままでも、同じ画面が見えます。
-- `mode32 2`：24 ビットの `ramscan` と同じく、RAM は 12MB です。
-- `mode32 3`：20MB すべてが見えました。
+- `mode32`: PA7-6 is `01` at startup, and bank B starts at 4MB.
+- `mode32 1`: every value written to the screen in 32-bit mode was read back correctly. The same screen can be seen at physical `$FE00 8040` and with the value of `ScrnBase` (`$FEE0 8040`) as it is.
+- `mode32 2`: 12MB of RAM, as with `ramscan` in 24-bit mode.
+- `mode32 3`: all 20MB was visible.
 
-| 物理アドレス（PA7-6 = `11`） | 中身 |
+| Physical address (PA7-6 = `11`) | Contents |
 |---|---|
-| `$0000 0000` から 4MB | RAM（バンク A） |
-| 4〜64MB | バンク A のミラー（4MB ごとに繰り返す） |
-| `$0400 0000`（64MB）から 16MB | RAM（バンク B） |
-| 80〜128MB | バンク B のミラー（16MB ごとに繰り返す） |
+| 4MB from `$0000 0000` | RAM (bank A) |
+| 4 to 64MB | Mirrors of bank A (repeating every 4MB) |
+| 16MB from `$0400 0000` (64MB) | RAM (bank B) |
+| 80 to 128MB | Mirrors of bank B (repeating every 16MB) |
 
-起動したときの設定では、バンク B（16MB）の先頭が 4MB の位置に来ます。物理 4〜8MB に見えるのは B の 4〜8MB の部分、12〜16MB に見えるのは B の 12〜16MB の部分と考えると、上の `ramscan` の結果と合います。
+With the setting at startup, bank B (16MB) begins at 4MB. The `ramscan` results above make sense if what appears at physical 4 to 8MB is the 4 to 8MB part of B, and what appears at 12 to 16MB is the 12 to 16MB part of B.
 
-## 読み込める大きさ
+## Maximum program size
 
-- ブートブロックは、ROM のドライバーを使って、プログラムを 0x80000 に読み込みます。
-- 読み込みの途中は、ROM のスタックを使っています。そのため、読み込めるのは、そのスタックを上書きしない大きさまでです。
-- ROM は、起動のときのスタックを、RAM の半分の位置のすぐ下（MemTop ÷ 2 − 0x404）に置きます。RAM が 8MB を超えても、位置は 8MB のときと同じ `$003F FBFC` です（MAME の 32MB で確かめました）。ローメモリ変数 ApplLimit（スタックが伸びてよい下限）は、そこから 0x6040 バイト下にあります。
-- プログラムは、0x80000 から ApplLimit までに収めます。その上限は、RAM 2MB で約 487KB、8MB 以上で約 3.5MB です（8MB 以上なら、フロッピーの容量のほうが先に上限になります）。
+- The boot blocks load the program to 0x80000 using the ROM's driver.
+- The ROM's stack is in use during loading, so the program must be small enough not to overwrite it.
+- At startup, the ROM puts the stack just below the middle of RAM (MemTop ÷ 2 − 0x404). Even with more than 8MB of RAM, the position is `$003F FBFC`, the same as with 8MB (confirmed with 32MB in MAME). The low-memory variable ApplLimit (the lowest address the stack may grow to) is 0x6040 bytes below that.
+- The program must fit between 0x80000 and ApplLimit. That allows about 487KB with 2MB of RAM and about 3.5MB with 8MB or more (with 8MB or more, the capacity of the floppy becomes the limit first).

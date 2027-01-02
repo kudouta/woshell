@@ -85,9 +85,9 @@ $(B)/version.h: FORCE
 $(B)/obj/cmds.o $(B)/obj/main.o: $(B)/version.h
 
 # コマンドの登録漏れ (help と README) を調べる
-$(B)/checkhelp.ok: tools/common/checkhelp.py src/cmds.h src/help.c src/README.md
+$(B)/checkhelp.ok: tools/common/checkhelp.py src/cmds.h src/help.c src/README.md src/README.ja.md
 	@mkdir -p $(@D)
-	python3 -I tools/common/checkhelp.py src/cmds.h src/help.c src/README.md
+	python3 -I tools/common/checkhelp.py src/cmds.h src/help.c src/README.md src/README.ja.md
 	@touch $@
 
 # ---- シンボルテーブル (関数や変数を名前で呼ぶため) ----

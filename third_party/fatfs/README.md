@@ -1,22 +1,24 @@
-# FatFs R0.16（パッチ 1、2 を適用）
+# FatFs R0.16 (with patches 1 and 2)
 
-FAT のファイルシステムのライブラリーです。作者は ChaN、配布元は <https://elm-chan.org/fsw/ff/> です。ライセンスは `LICENSE.txt` にあります。
+English | [日本語](README.ja.md)
 
-2027-01-01 に取り込みました。配布物から変えたところは次のとおりです。
+A FAT file system library by ChaN, distributed at <https://elm-chan.org/fsw/ff/>. The license is in `LICENSE.txt`.
 
-- 配布元のパッチ `ff16p1.diff` と `ff16p2.diff` を、この順で `ff.c` に当てました。2 には、壊れた FAT のディスクを読むと止まるなどの脆弱性の修正が入っています
-- 改行を LF にしました
-- `ffconf.h` の設定を、次の表のように変えました
+It was imported on 2027-01-01. The differences from the distributed files are:
 
-| 設定 | 値 | 意味 |
+- The official patches `ff16p1.diff` and `ff16p2.diff` were applied to `ff.c`, in that order. Patch 2 fixes vulnerabilities, such as hanging when reading a corrupted FAT disk
+- Line endings were changed to LF
+- The settings in `ffconf.h` were changed as follows
+
+| Setting | Value | Meaning |
 |---|---|---|
-| `FF_FS_READONLY` | 1 | 読み出し専用。書き込みの関数は入らない |
-| `FF_CODE_PAGE` | 437 | 名前の文字コード。日本語（932）は変換表が約 60KB あり、端末のフォントにも日本語がないので使わない |
-| `FF_USE_LFN` | 1 | 長いファイル名を使う（作業領域は固定の変数） |
-| `FF_USE_LABEL` | 1 | ボリュームの名前を読む |
-| `FF_VOLUMES` | 2 | ドライブの数。0 = SCSI、1 = フロッピーのために空けてある番号 |
-| `FF_FS_NORTC` | 1 | 時計を使わない（書き込まないので不要） |
+| `FF_FS_READONLY` | 1 | Read-only. The write functions are left out |
+| `FF_CODE_PAGE` | 437 | Character encoding of names. Japanese (932) is not used because its conversion table takes about 60KB and the terminal font has no Japanese characters |
+| `FF_USE_LFN` | 1 | Use long file names (the work area is a static variable) |
+| `FF_USE_LABEL` | 1 | Read volume labels |
+| `FF_VOLUMES` | 2 | Number of drives. 0 = SCSI, 1 = reserved for the floppy |
+| `FF_FS_NORTC` | 1 | Do not use a clock (not needed, since nothing is written) |
 
-exFAT は使いません。`diskio.h` にある関数のうち、必要な 3 つは `src/disk.c` にあります。
+exFAT is not used. The three functions needed from `diskio.h` are in `src/disk.c`.
 
-新しいバージョンに替えるときは、配布元の[既知の問題とパッチ](https://elm-chan.org/fsw/ff/patches.html)も確かめてください。
+When updating to a new version, also check the official [list of known problems and patches](https://elm-chan.org/fsw/ff/patches.html).

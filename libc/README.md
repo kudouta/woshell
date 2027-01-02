@@ -1,23 +1,25 @@
-# libc — 自前の小さな C ライブラリー
+# libc — a small C library of our own
 
-C の標準ライブラリーのうち、今使っている関数だけを自前で実装しています。機種にも端末にも依存しません。
+English | [日本語](README.ja.md)
 
-| ファイル | 関数 | 理由 |
+Our own implementation of just those C standard library functions that are currently used. It depends on neither the machine nor the terminal.
+
+| File | Functions | Why |
 |---|---|---|
-| `src/mem.c` | `memcpy`、`memset` | GCC は `-ffreestanding` でも、構造体のコピーや大きな配列の初期化をこれらの呼び出しに置き換えることがある。C の標準ライブラリーをリンクしないので、自前で用意する |
-| `src/str.c` | `memcmp`、`strchr` | FAT のライブラリー（`third_party/fatfs`）が使う |
-| `src/fmt.c`、`src/fmt.h` | `printf`、`vprintf`、`sprintf`、`vsprintf` | 書式付き出力。出力先は、使う側が `fmt_putc` を用意して決める（例：woshell では画面とシリアル、端末デモでは端末） |
+| `src/mem.c` | `memcpy`, `memset` | Even with `-ffreestanding`, GCC may turn structure copies and the initialization of large arrays into calls to these. The C standard library is not linked, so we provide them |
+| `src/str.c` | `memcmp`, `strchr` | Used by the FAT library (`third_party/fatfs`) |
+| `src/fmt.c`, `src/fmt.h` | `printf`, `vprintf`, `sprintf`, `vsprintf` | Formatted output. The caller decides where the output goes by providing `fmt_putc` (for example, the screen and serial port in woshell, the terminal in the terminal demo) |
 
-このフォルダーで、Linux では `make` を、Windows では WSL から `wsl make` を実行します。
+In this folder, run `make` on Linux, or `wsl make` on Windows.
 
 ```
 make                # build/libc.a
 ```
 
-- 使う側は、インクルードパスに `src/` を加えます。リンクのときは、`build/libc.a` を `-lgcc` のすぐ前に並べます（`-lgcc` を除けば最後です）。
-- クロスコンパイラーにも同じ名前の `libc.a`（Linux 用）があるので、`-lc` ではなくパス（`libc/build/libc.a`）で指定します。
-- `printf` で使える書式：`%d %i %u %x %X %o %c %s %p %%`、フラグ `-` `0`、幅（数字か `*`）、精度（`%s` だけ）。`l` と `h` は、書式の中にあっても無視します（int と long は、どちらも 32 ビットのため）。
-- `memmove` は、今は使っていないので入れていません。必要になったらここに足します。
-- 64 ビットの割り算（`__udivdi3` など）は、クロスコンパイラーに付いてくる `libgcc`（`-lgcc`）が提供しています。
+- Add `src/` to the include path of the program that uses it. When linking, put `build/libc.a` right before `-lgcc` (last, apart from `-lgcc`).
+- The cross compiler comes with its own `libc.a` (for Linux), so give the path (`libc/build/libc.a`) instead of `-lc`.
+- Formats supported by `printf`: `%d %i %u %x %X %o %c %s %p %%`, the flags `-` and `0`, width (a number or `*`), and precision (`%s` only). `l` and `h` are accepted and ignored (int and long are both 32 bits).
+- `memmove` is not included because nothing uses it yet. Add it here when it is needed.
+- 64-bit division (`__udivdi3` and so on) comes from `libgcc` (`-lgcc`), which is part of the cross compiler.
 
-将来、newlib などの本格的な C ライブラリーを入れるときは、このフォルダー全体を置き換えます（取り込んだものは `third_party/` に置き、ライセンスの文書も一緒に置きます）。
+If a full C library such as newlib is adopted in the future, it will replace this whole folder (the imported library goes in `third_party/`, together with its license).

@@ -1,223 +1,228 @@
 # woshell
 
-Macintosh SE/30 専用の簡易シェルです。ベアメタル（OS を使わずにハードウェアを直接動かすこと）での実装を試すために作りました。woshell の使い方は `src/README.md` を参照してください。
+English | [日本語](README.ja.md)
 
-## English summary
+A small shell for the Macintosh SE/30. It runs on bare metal, that is, it drives the hardware directly with no operating system, and was written to try out bare-metal programming on this machine. See [`src/README.md`](src/README.md) for how to use the shell.
 
-- Tested on Windows 11 with WSL (Ubuntu). A native Linux machine should also work (run `make` instead of `wsl make`)
-- Needs `m68k-linux-gnu-gcc`, GNU make 4.3+ and Python 3 in WSL
-- `wsl make` builds `build/woshell1440.img`, a bootable 1.44MB floppy image for the Macintosh SE/30
-- Run the image in MAME (`macse30`) or write it to a real 1.44MB floppy. **No Apple ROM is included**; supply your own ROM set for MAME
-- Documentation is written in Japanese
-- License: MIT (FatFs in `third_party/fatfs/` has its own BSD-style license). Apple, Macintosh and SE/30 are trademarks of Apple Inc. This project is not affiliated with Apple
+The documentation is in English, with a Japanese version of each file next to it (`*.ja.md`). Comments in the source code are in Japanese.
 
-## 必要なもの
+## Requirements
 
-Windows 11 の WSL（Ubuntu 22.04 以降）で確認しています。Linux の PC でも、おそらく同じように作業できます（`wsl make` の代わりに `make` を実行します）。
+Tested with WSL (Ubuntu 22.04 or later) on Windows 11. A native Linux machine will probably work the same way (run `make` instead of `wsl make`).
 
-- WSL の Ubuntu
-- MAME（`macse30` が動くもの）。`mame` コマンドで起動できるように、PATH を通しておきます
-- SE/30 で動かすなら：Macintosh SE/30 本体、Windows の Python、USB の 1.44MB フロッピードライブ。動作は純正 ROM で確かめました。改造 ROM では確かめていません
-- **SE/30 の ROM はこのリポジトリーに含みません**。MAME で使う ROM は自分で用意してください
+- Ubuntu on WSL
+- MAME, in a version that runs `macse30`. Put it on your PATH so that the `mame` command starts it
+- To run on an SE/30: a Macintosh SE/30, Python for Windows, and a USB 1.44MB floppy drive. Tested with the original ROM only, not with modified ROMs
+- **The SE/30 ROM is not included in this repository.** Supply your own ROM for MAME
 
-## 手順
+## Getting started
 
-1. WSL の Ubuntu に必要なパッケージをインストールします。
+1. Install the required packages in Ubuntu on WSL.
 
    ```
    sudo apt install gcc-m68k-linux-gnu make python3 gcc
    ```
 
-2. Windows のコマンドプロンプトか PowerShell でこのフォルダーに移り、`wsl make` でビルドします。`build/woshell1440.img`（1,474,560 バイト）ができます。
+2. In a Windows Command Prompt or PowerShell, go to this folder and build with `wsl make`. This creates `build/woshell1440.img` (1,474,560 bytes).
 
    ```
    wsl make
    ```
 
-3. MAME で動かします。プロンプト `-> ` が出れば動いています。
+3. Run it in MAME. If you see the prompt `-> `, it is working.
 
    ```
    mame macse30
    ```
 
-4. SE/30 で動かすときは、管理者のコマンドプロンプトでイメージをフロッピーに書き、そのフロッピーを SE/30 に入れて起動します。
+4. To run it on an SE/30, write the image to a floppy from an administrator Command Prompt, then start the SE/30 with that floppy inserted.
 
    ```
    python hal/tools/se30/writefloppy.py build/woshell1440.img
    ```
 
-そのほかのターゲット：
+Other targets:
 
 ```
-wsl make test           # 端末ライブラリー (vtermlib)、WAV の読み取り、名前の補完を PC で確認
-wsl make clean          # build/ と、hal、vtermlib、libc の build/ を消す
-wsl make -C vtermlib    # 端末デモ vtermlib/build/vterm1440.img を生成
+wsl make test           # test the terminal library (vtermlib), WAV parsing and name completion on the PC
+wsl make clean          # delete build/, and build/ in hal, vtermlib and libc
+wsl make -C vtermlib    # build the terminal demo, vtermlib/build/vterm1440.img
 ```
 
-`make` に渡せるパラメーター：
+Parameters you can pass to `make`:
 
-| 変数 | 省略時 | 意味 |
+| Variable | Default | Meaning |
 |---|---|---|
-| `CROSS` | `m68k-linux-gnu-` | クロスコンパイラーの接頭辞 |
-| `MACHINE` | `se30` | 機種。`hal/<機種>` の実装を使う。今は `se30` だけ |
-| `FONT` | `assets/font/vt6x12.txt` | 端末で使うフォントの定義（テキストのファイル）。`vtermlib/` からの相対パスで書く。フォントの大きさが変わると、画面の桁数と行数も変わる |
-| `EXTRA_CFLAGS` | なし | 追加のコンパイラーオプション |
-| `HOSTCC` | `gcc` | `make test` で使うホストコンパイラー |
+| `CROSS` | `m68k-linux-gnu-` | Cross compiler prefix |
+| `MACHINE` | `se30` | Target machine. Uses the implementation in `hal/<machine>`. Only `se30` exists for now |
+| `FONT` | `assets/font/vt6x12.txt` | Font definition (a text file) used by the terminal, as a path relative to `vtermlib/`. A different font size also changes the number of columns and rows |
+| `EXTRA_CFLAGS` | none | Extra compiler options |
+| `HOSTCC` | `gcc` | Host compiler used by `make test` |
 
-### 生成物
+### Build output
 
-| ファイル | 内容 |
+| File | Contents |
 |---|---|
-| `build/woshell1440.img` | 1.44MB のフロッピーイメージ（ブートブロック + プログラム） |
-| `build/stage2.elf` | リンクしたプログラム。`-g` 付き（gdb、addr2line、`objdump -S` 用） |
-| `build/stage2.bin` | フロッピーに入れるプログラム（`stage2.elf` から、実行に必要な部分だけを objcopy で取り出したもの） |
-| `build/stage2.lst` | 逆アセンブルとソースを並べたもの |
-| `build/syms.txt` | シンボルの一覧（`nm` の結果） |
-| `build/version.h` | バージョンと `git describe` の結果（「バージョン」を参照） |
-| `hal/build/libse30.a` | SE/30 に依存するレイヤー |
-| `hal/build/crt0.o` | スタートアップ（プログラムのエントリーポイント） |
-| `hal/build/boot.bin` | フロッピーのブートブロック |
-| `vtermlib/build/libvterm.a` | 端末ライブラリー（フォントも含む） |
-| `libc/build/libc.a` | 自前の小さな C ライブラリー |
+| `build/woshell1440.img` | 1.44MB floppy image (boot blocks + program) |
+| `build/stage2.elf` | The linked program, built with `-g` (for gdb, addr2line and `objdump -S`) |
+| `build/stage2.bin` | The program that goes on the floppy (only the parts of `stage2.elf` needed at run time, extracted with objcopy) |
+| `build/stage2.lst` | Disassembly interleaved with the source |
+| `build/syms.txt` | List of symbols (output of `nm`) |
+| `build/version.h` | The version and the output of `git describe` (see "Versions") |
+| `hal/build/libse30.a` | The SE/30-dependent layer |
+| `hal/build/crt0.o` | Startup code (the program's entry point) |
+| `hal/build/boot.bin` | Floppy boot blocks |
+| `vtermlib/build/libvterm.a` | Terminal library (includes the font) |
+| `libc/build/libc.a` | A small C library of our own |
 
-## 動かすときの補足
+## Notes on running
 
-- **MAME**：`mame macse30` はこのフォルダーの `macse30.ini` を読み、`build/woshell1440.img` をフロッピーに入れて起動します。端末デモは `mame macse30 -flop1 vtermlib/build/vterm1440.img` で動きます。
-- **実機**：書いたフロッピーは、Windows からは読めない形式になります。一度もフォーマットしていないディスクには書けないことがあるので、先に Windows でフォーマットしておきます。
+- **MAME**: `mame macse30` reads `macse30.ini` in this folder and starts with `build/woshell1440.img` in the floppy drive. Run the terminal demo with `mame macse30 -flop1 vtermlib/build/vterm1440.img`.
+- **Real hardware**: Windows cannot read the floppy once it has been written. Writing may fail on a disk that has never been formatted, so format it in Windows first.
 
-MAME の SE/30 は音源チップ（ASC）が「不完全」とされていて、起動の前に警告の画面が出ます。このリポジトリーの `ui.ini` では、14 日以内に一度見ていれば警告を出さない設定にしてあります。
+MAME marks the sound chip (ASC) of its SE/30 as "imperfect" and shows a warning screen before starting. The `ui.ini` in this repository is set to skip the warning if you have seen it within the last 14 days.
 
-日本語キーボードの PC で MAME を使うときは、`mame macse30 -ctrlr jis` で起動し、woshell で `kbd 2` を実行します。記号が刻印どおりに打てるようになります。`-ctrlr jis` は、MAME の SE/30 にない「¥」と「ろ」のキーを割り当てる設定です。
+To use MAME on a PC with a Japanese keyboard, start it with `mame macse30 -ctrlr jis` and run `kbd 2` in woshell. The symbols then match the key caps. `-ctrlr jis` maps the "¥" and "ろ" keys, which MAME's SE/30 does not have.
 
-MAME でシリアルを使うときは、下記のように起動します。両方のポートが、TCP で待ち受けるようになります（モデムポートが 2333 番、プリンターポートが 2334 番）。woshell は起動のときモデムポートを使います。起動したときの速さ（115200bps）を MAME は再現していないので、先に MAME の画面で `baud 9600` を実行し、`python tools/common/serterm.py` か telnet の端末で 2333 番につなぎます。なお MAME の SE/30 では、モデムポートのチャンネル A の名前が `printer`、プリンターポートのチャンネル B の名前が `modem` になっています（Apple の資料と逆）。
+To use the serial ports in MAME, start it as shown below. Both ports then listen on TCP (the modem port on 2333, the printer port on 2334). woshell uses the modem port at startup. MAME does not emulate the startup speed (115200bps), so first run `baud 9600` on the MAME screen, then connect to port 2333 with `python tools/common/serterm.py` or a telnet client. Note that in MAME's SE/30, channel A (the modem port) is named `printer` and channel B (the printer port) is named `modem`, the opposite of Apple's documentation.
 
 ```
 mame macse30 -printer null_modem -bitb1 socket.127.0.0.1:2333 -modem null_modem -bitb2 socket.127.0.0.1:2334
 ```
 
-## 実機で確認した項目
+## Tested on real hardware
 
-2026-11-20 に、コミット `d88655a` のフロッピーで確認しました。本体は Macintosh SE/30（純正 ROM、RAM 20MB、内蔵の電池は切れている）です。シリアルケーブルはつないでいません。
+Tested on 2026-11-20 with a floppy built from commit `d88655a`. The machine is a Macintosh SE/30 (original ROM, 20MB of RAM, dead internal battery). No serial cable was connected.
 
-| 項目 | 結果 |
+| Item | Result |
 |---|---|
-| 起動 | フロッピーから起動し、ROM の起動のアイコンと 3 行のメッセージが出る。`RAM 8192 KB`（20MB 積んでいるが、ROM が見つけたのは 8MB。今のバージョンでは `RAM 20480 KB`。くわしくは `hal/README.md` の「RAM の量」） |
-| 式と変数、エラーの表示 | OK。<br>1. `x = 5` のように、まだない名前に値を代入すると、シェルの変数ができる（64 個まで）。<br>2. woshell に組み込まれた関数と変数は、ビルドのときにシンボルテーブルに入るので、シェルから名前で直接呼んだり読み書きしたりできる（例：`beep`）。<br>3. どちらにもない名前は、`undefined symbol` を出してプロンプトに戻る |
-| エスケープシーケンス | `printf` で太字、反転、下線、倍幅の行が出る |
-| `wo` | 約 3 秒で、魚 `<o))))><` が右端から左端へ泳ぐ |
-| `beep` | 音が鳴る |
-| ベル | `printf "\x07"`（BEL の文字）でも、`printf "a\ab"` のように `\a` を使っても鳴る。続けて送った `\a\a\a` は 1 回の音にまとまる（`\a` の確認は 2026-11-21） |
-| `d`、`irqs`、`mmu` | OK。MMU の設定と変換テーブルは MAME と同じ（24 ビットのモード） |
-| `date`、`setdate` | OK。電池が切れているので、電源を入れると 1904-01-01 から数え始める |
-| `pram`、`pramw` | OK。`reboot` しても値は残る。電池が切れているので、電源を切ると ROM の初期値に戻る |
-| `serial` | ケーブルをつないでいなくても、送信は割り込みで止まらずに続き、送ったバイト数が増える（受信 0 バイト、エラー 0） |
-| シリアルの送受信 | 2026-11-29、`v0.1.0` で確認。mini-DIN8 と RS-232 のケーブル（`hal/README.md` の「ケーブルの配線」）で PC の端末につなぎ、`port 'a'`（モデムポート）と `port 'b'`（プリンターポート）の両方で、8N1（8 ビット、パリティなし、ストップビット 1）、フロー制御なしの送信と受信が 9600bps、115200bps、230400bps で動く（`baud` で切り替え）。230400bps で数百文字を貼り付けても、SCC の受信のあふれ、バッファーのあふれ、フレーミングエラーは増えない（フレーミングエラーは、速さを切り替えて PC 側を合わせるまでの間に 15 回数えた） |
-| `scrbench` | 画面全体の読み出し 17.4ms、書き込み 12.0ms、スクロールのために画面の中身をずらす移動 22.0ms（342 行）。`printf` で行を出してスクロールさせる速さは、シリアルにも出すと 13 行/秒（9600bps が上限）、`serout 0` で 61 行/秒<br>（このときのテストの行は 87 文字で、2 行に折り返していた。今は 80 文字） |
-| スムーズスクロール | `printf "\e[?4h"` のあと `scrbench 60` で、なめらかに動く。約 4.6 行/秒（2026-11-21、コミット `f8994c1`） |
-| 例外からの復帰 | 奇数アドレスを関数として呼ぶ式 `(1)()` でアドレスエラーを起こし、プロンプトに戻る |
-| キーボード | 矢印、Control キー（A / E / B / F / D / K / U / P / N / C / L）、履歴、キーリピート、Shift、Caps Lock |
-| 割り込みボタン | `delay`、`wo` の途中で押すとプロンプトに戻る。1 回押すと約 12,000 回入る NMI（約 13µs ごと）を、1 回と数える |
-| `reboot` | ROM から起動し直す |
-| フロッピー（`fd`、`fdcmd`、`fdseek`、`fdtach`、`fdwatch`、`fdeject`） | 2026-12-05〜06、`v0.2.0` の直前のコミットのビルドで、内蔵の SuperDrive に 2HD と 2DD のディスクを入れて確認。ドライブのレジスターの読み出し、ディスクの取り出し、ゾーンごとの回転数、ヘッドの移動が動く。くわしい結果は `src/README.md` の「確認したこと」 |
-| ADB とマウス（`adb`、`adbscan`、`adbtalk`、`adblisten`、`adbwatch`、`mouse`） | 2026-12-20、`v0.3.0` の直前のコミットのビルドで、Apple のキーボードとマウスをつないで確認。キーボード（アドレス 2）とマウス（アドレス 3）が見つかり（handler はどちらも $02）、マウスの動き（右と下が正）とボタン、Talk、Listen（マウスのアドレスを 3 と 5 の間で移す）が動く。くわしい結果は `src/README.md` の「確認したこと」と `hal/se30/HARDWARE.md` の「ADB」 |
-| `ramscan`、`mode32` | 2026-12-31、`v0.3.1` に入れる前のビルドで確認。`ramscan` は 128MB まで止まらずに調べ終わる。24 ビットのモードで見える RAM は 12MB。`mode32 3` では、32 ビットのモードで 20MB すべてが見える（物理 `$0000 0000` から 4MB、`$0400 0000` から 16MB）。くわしくは `hal/README.md` の「RAM の量」 |
-| シリアルの起動時の速さ | 2026-12-31、同じビルドで、起動したときの 115200bps のまま PC の端末と送受信できる |
-| 32 ビットのモードでの起動 | 2026-12-31、`v0.3.1` の直前のビルドで確認。起動メッセージに `RAM 20480 KB` と出る。`mem`、`mode32`、`ramscan`、`scrbench`、`irqs`、`date`、`fd`、`mouse`、`reboot`（2 回）と、`$0400 0000` の読み書きが動く。`scrbench` は、画面全体の読み出し 17.7ms、書き込み 12.2ms、移動 22.3ms（334 行）で、24 ビットのときとほぼ同じ。`printf` のスクロールは、シリアルに 115200bps で出しながら 29 行/秒 |
-| SCSI（`scsi`、`scsipart`、`scsiread`） | 2027-01-01、`v0.3.1` のあとのビルドで、540MB の SCSI ディスクのエミュレーター（ID 1）をつないで確認。機器の名前と容量、パーティションの一覧、最初と最後のブロックを読める。1MB を `$0400 0000` へ読み込む速さは 198KB/s |
-| FAT のファイル（`mount`、`ls`、`cat`、`load`） | 2027-01-01、`v0.3.1` のあとのビルドで、FAT32 と FAT16（どちらも 64MB）のテスト用のディスクを確認。ファイルの一覧とテキストの表示が動き、999,999 バイトのファイルを `$0400 0000` へ末尾まで正しく読み込める。速さは、1 クラスターが 8KB のディスクで 184KB/s、512 バイトのディスクで 85KB/s。HFS のディスクを `mount` すると `no FAT volume` を出して終わる |
-| WAV の再生（`wav`、`wavmem`、`vol`） | 2027-01-01、`v0.3.1` のあとのビルドで確認。22,050Hz（8 ビットのモノラル、16 ビットのステレオ）と 44,100Hz（16 ビットのステレオ）の WAV を、補充の遅れなしで再生できる。8,000Hz（16 ビット）と 48,000Hz（24 ビット）のモノラルの WAV も鳴る。60 秒の WAV も途切れなく鳴る。音量を変えられる |
+| Startup | Boots from the floppy and shows the ROM's startup icon and a three-line message. `RAM 8192 KB` (20MB is installed, but the ROM found only 8MB. Current versions show `RAM 20480 KB`. See "Amount of RAM" in `hal/README.md`) |
+| Expressions, variables, error messages | OK.<br>1. Assigning to a name that does not exist yet, as in `x = 5`, creates a shell variable (up to 64).<br>2. Functions and variables built into woshell go into the symbol table at build time, so you can call, read and write them by name from the shell (example: `beep`).<br>3. A name found in neither place prints `undefined symbol` and returns to the prompt |
+| Escape sequences | `printf` produces bold, reverse, underline and double-width lines |
+| `wo` | The fish `<o))))><` swims from the right edge to the left in about 3 seconds |
+| `beep` | Makes a sound |
+| Bell | Rings with `printf "\x07"` (the BEL character) and with `\a`, as in `printf "a\ab"`. `\a\a\a` sent in a row merges into one sound (`\a` was tested on 2026-11-21) |
+| `d`, `irqs`, `mmu` | OK. The MMU settings and translation table are the same as in MAME (24-bit mode) |
+| `date`, `setdate` | OK. Because the battery is dead, the clock starts counting from 1904-01-01 at power-on |
+| `pram`, `pramw` | OK. Values survive `reboot`. Because the battery is dead, they return to the ROM's defaults after power-off |
+| `serial` | Even with no cable connected, interrupt-driven transmission keeps going and the count of bytes sent increases (0 bytes received, 0 errors) |
+| Serial communication | Tested on 2026-11-29 with `v0.1.0`. Connected to a terminal on a PC with a mini-DIN8 to RS-232 cable ("Cable wiring" in `hal/README.md`), both `port 'a'` (modem port) and `port 'b'` (printer port) send and receive at 9600bps, 115200bps and 230400bps (switched with `baud`), using 8N1 (8 bits, no parity, 1 stop bit) without flow control. Pasting several hundred characters at 230400bps does not increase SCC receive overruns, buffer overflows or framing errors (15 framing errors were counted between switching the speed and matching it on the PC) |
+| `scrbench` | Reading the whole screen takes 17.4ms, writing it 12.0ms, and moving its contents to scroll 22.0ms (342 rows). Scrolling by printing lines with `printf` runs at 13 lines/s when also sent to the serial port (limited by 9600bps), and 61 lines/s with `serout 0`<br>(The test lines were 87 characters long at the time and wrapped onto a second line. They are now 80 characters) |
+| Smooth scrolling | After `printf "\e[?4h"`, `scrbench 60` scrolls smoothly, at about 4.6 lines/s (2026-11-21, commit `f8994c1`) |
+| Recovery from exceptions | The expression `(1)()`, which calls an odd address as a function, causes an address error and returns to the prompt |
+| Keyboard | Arrow keys, Control key (A / E / B / F / D / K / U / P / N / C / L), history, key repeat, Shift, Caps Lock |
+| Interrupt button | Pressing it during `delay` or `wo` returns to the prompt. One press generates about 12,000 NMIs (one about every 13µs), which are counted as one |
+| `reboot` | Restarts from the ROM |
+| Floppy (`fd`, `fdcmd`, `fdseek`, `fdtach`, `fdwatch`, `fdeject`) | Tested on 2026-12-05 and 06 with a build of the commit just before `v0.2.0`, using 2HD and 2DD disks in the internal SuperDrive. Reading the drive registers, ejecting the disk, the rotation speed of each zone and head movement all work. See "What has been tested" in `src/README.md` for details |
+| ADB and mouse (`adb`, `adbscan`, `adbtalk`, `adblisten`, `adbwatch`, `mouse`) | Tested on 2026-12-20 with a build of the commit just before `v0.3.0`, with an Apple keyboard and mouse connected. The keyboard (address 2) and mouse (address 3) are found (both with handler $02). Mouse movement (right and down are positive), the button, Talk, and Listen (moving the mouse between addresses 3 and 5) all work. See "What has been tested" in `src/README.md` and "ADB" in `hal/se30/HARDWARE.md` for details |
+| `ramscan`, `mode32` | Tested on 2026-12-31 with a build made before `v0.3.1`. `ramscan` scans up to 128MB without hanging. 12MB of RAM is visible in 24-bit mode. With `mode32 3`, all 20MB is visible in 32-bit mode (4MB from physical `$0000 0000` and 16MB from `$0400 0000`). See "Amount of RAM" in `hal/README.md` for details |
+| Serial speed at startup | On 2026-12-31, with the same build, communication with a terminal on a PC works at the startup speed of 115200bps |
+| Starting in 32-bit mode | Tested on 2026-12-31 with a build made just before `v0.3.1`. The startup message shows `RAM 20480 KB`. `mem`, `mode32`, `ramscan`, `scrbench`, `irqs`, `date`, `fd`, `mouse`, `reboot` (twice), and reading and writing `$0400 0000` all work. `scrbench` takes 17.7ms to read the whole screen, 12.2ms to write it and 22.3ms to move it (334 rows), about the same as in 24-bit mode. Scrolling with `printf` runs at 29 lines/s while also sending to the serial port at 115200bps |
+| SCSI (`scsi`, `scsipart`, `scsiread`) | Tested on 2027-01-01 with a build made after `v0.3.1`, with a 540MB SCSI disk emulator (ID 1) connected. The device name and capacity, the partition list, and the first and last blocks can be read. Reading 1MB into `$0400 0000` runs at 198KB/s |
+| Files on FAT (`mount`, `ls`, `cat`, `load`) | Tested on 2027-01-01 with a build made after `v0.3.1`, using FAT32 and FAT16 test disks (64MB each). Listing files and showing text work, and a 999,999-byte file loads correctly to the end at `$0400 0000`. The speed is 184KB/s on a disk with 8KB clusters and 85KB/s on one with 512-byte clusters. `mount` on an HFS disk prints `no FAT volume` and stops |
+| WAV playback (`wav`, `wavmem`, `vol`) | Tested on 2027-01-01 with a build made after `v0.3.1`. WAV files at 22,050Hz (8-bit mono, 16-bit stereo) and 44,100Hz (16-bit stereo) play with no late refills. Mono WAV files at 8,000Hz (16-bit) and 48,000Hz (24-bit) also play. A 60-second WAV plays without gaps. The volume can be changed |
 
-**まだ確認していないこと、うまく動かないこと**
+**Not tested yet, or not working**
 
-- シリアルの 9600 / 115200 / 230400bps 以外の速さ（ボーレート発生器を使う 300〜57600bps のうち、9600 以外）は、まだ試していません
-- バスエラーからの復帰は、まだ試せていません。何もつながっていないスロットの空間（`*0xF9000000`）を読んでも、バスエラーにならないためです
-- PRAM のアドレス `$10` には、ROM が PRAM の中身が正しいかを確かめるための印（`$A8`）が入っています。書き換えると、起動し直したときに ROM が PRAM を初期化するので、試すときは注意してください
+- Serial speeds other than 9600 / 115200 / 230400bps have not been tried (that is, every speed other than 9600 in the 300 to 57600bps range that uses the baud rate generator)
+- Recovery from a bus error has not been tried, because reading an empty slot space (`*0xF9000000`) does not cause a bus error
+- PRAM address `$10` holds a marker (`$A8`) that the ROM uses to check whether the PRAM contents are valid. If you change it, the ROM initializes the PRAM at the next restart, so be careful when experimenting
 
-## ビルドの注意
+## Build notes
 
-1. `stage2.elf` から `stage2.bin` を作ります。`hal/tools/se30/mkfloppy.py` が、それをブートブロックと合わせてフロッピーイメージにします。
-2. リンクの順は `crt0.o`、シェル、シンボルテーブル、`-lvterm -lse30 libc/build/libc.a -lgcc` です。`libvterm` は `libse30` を使い、どれも `libc` を使います。`libc.a` を `-lc` でなくパスで渡す理由は、`libc/README.md` にあります。
+1. `stage2.bin` is made from `stage2.elf`. `hal/tools/se30/mkfloppy.py` combines it with the boot blocks into a floppy image.
+2. The link order is `crt0.o`, the shell, the symbol table, then `-lvterm -lse30 libc/build/libc.a -lgcc`. `libvterm` uses `libse30`, and both use `libc`. `libc/README.md` explains why `libc.a` is given as a path rather than `-lc`.
 
-**シンボルテーブル**：シェルからプログラムの関数や変数を名前で使えるように、シンボル（`nm` の T / D / B / R。T は関数、D は初期値のある変数、B は初期値のない変数、R は読み出し専用のデータ）をテーブルにして、プログラムに入れます。テーブルを入れると大きさが変わってアドレスがずれるので、次のように 3 回リンクします。
+**Symbol table**: so that the shell can use the program's functions and variables by name, the symbols (types T / D / B / R in `nm`: T is a function, D an initialized variable, B an uninitialized variable, R read-only data) are built into a table inside the program. Adding the table changes the program's size and shifts addresses, so the program is linked three times.
 
-1. 空のテーブルでリンクし、シンボルの名前を集めます（テーブルに入る名前が決まります）。
-2. 1 の名前でテーブルを作ってリンクします（テーブルの大きさが決まり、アドレスも最後と同じになります。ただし、テーブルに入っているアドレスは、まだ 1 のリンクのものです）。
-3. 2 のアドレスでテーブルを作ってリンクします（テーブルに入るアドレスが決まります）。2 と 3 のアドレスが同じことを確かめ、違えばビルドを止めます。
+1. Link with an empty table and collect the symbol names (this fixes the names in the table).
+2. Build a table from the names of step 1 and link (this fixes the size of the table, so the addresses are now final. The addresses stored in the table are still those of the first link).
+3. Build a table from the addresses of step 2 and link (this fixes the addresses stored in the table). The build checks that the addresses of steps 2 and 3 are the same and stops if they differ.
 
-テーブルは `tools/common/mksymtab.py` が作ります。`cmd_` で始まる関数は、`cmd_` を外した名前でもテーブルに入ります。
+The table is generated by `tools/common/mksymtab.py`. Functions whose names start with `cmd_` are also entered under the name without `cmd_`.
 
-## バージョン
+## Versions
 
-バージョン番号は `MAJOR.MINOR.PATCH` の形で、リポジトリーの最上位にある `VERSION` ファイルにだけ書きます。まだ実験的なので 0.x です。機能を足したら MINOR を、修正だけなら PATCH を上げます。新しいバージョンを出すときは、`VERSION` を書き換えてコミットし、`v0.1.0` のようなタグを付けます。
+The version number has the form `MAJOR.MINOR.PATCH` and is written only in the `VERSION` file at the top of the repository. The project is still experimental, so it is 0.x. New features raise MINOR; releases with only fixes raise PATCH. To release a new version, change `VERSION`, commit, and add a tag such as `v0.1.0`.
 
-ビルドすると、Makefile が `VERSION` と `git describe --tags --always --dirty` の結果を `build/version.h` に書きます。起動したときと `version` コマンドで、次のように表示されます。
+When you build, the Makefile writes `VERSION` and the output of `git describe --tags --always --dirty` to `build/version.h`. The startup message and the `version` command show them like this:
 
 ```
 woshell 0.1.0 (v0.1.0-2-g1a2b3c4-dirty) for SE/30 - built Nov 21 2026
 ```
 
-かっこの中は、タグからいくつ後のコミット（2）、どのコミットか（1a2b3c4）、コミットしていない変更があるか（dirty）を表します。タグを付けたコミットそのものからビルドすると、かっこは出ません。git のないところでビルドしたときも出ません。
+The part in parentheses shows how many commits after the tag this is (2), which commit it is (1a2b3c4), and whether there are uncommitted changes (dirty). It is omitted when you build exactly the tagged commit, or build without git.
 
-## フォルダー
+## Folders
 
-上位のレイヤーは、下位のレイヤーのヘッダーのみを使います。
+Each layer uses only the headers of the layers below it.
 
 ```
-src/       -> build/woshell1440.img         シェル
+src/       -> build/woshell1440.img         shell
   |
-vtermlib/  -> libvterm.a                    VT102 相当の端末（機種に依存しない）
+vtermlib/  -> libvterm.a                    VT102-class terminal (machine-independent)
   |
-hal/       -> libse30.a, crt0.o, boot.bin   機種のレイヤー（インターフェースのヘッダーと SE/30 の実装）
+hal/       -> libse30.a, crt0.o, boot.bin   machine layer (interface headers and the SE/30 implementation)
 
-libc/      -> libc.a                        自前の小さな C ライブラリー（どのレイヤーからも使う）
+libc/      -> libc.a                        a small C library of our own (used by every layer)
 ```
 
-| フォルダー | 内容 |
+| Folder | Contents |
 |---|---|
-| `src/` | シェル。くわしくは `src/README.md` を見てください |
-| `vtermlib/` | 端末ライブラリー、フォント、デモ、PC のテスト。くわしくは `vtermlib/README.md` を見てください |
-| `hal/` | インターフェースのヘッダー（`hal/include`）、SE/30 の実装（`hal/se30`）、68030 の部分（`hal/m68030`）、フロッピーイメージを作って書き込むツール（`hal/tools/se30`）。くわしくは `hal/README.md` を見てください |
-| `libc/` | `memcpy` / `memset`（GCC が呼び出しを生成するので必要）、`memcmp` / `strchr`、`printf` / `sprintf`。くわしくは `libc/README.md` を見てください |
-| `third_party/fatfs/` | FAT のファイルシステムのライブラリー FatFs（ChaN 作、読み出し専用の設定）。くわしくは `third_party/fatfs/README.md` を見てください |
-| `tests/` | PC で動かすテスト（`make test`）。端末のテストは `vtermlib/tests/` |
-| `tools/common/` | `mksymtab.py`（シンボルテーブルを作る）、`checkhelp.py`（コマンドの登録漏れを調べる）、`serterm.py`（MAME のシリアルにつなぐ端末） |
-| `macse30.ini`、`ui.ini` | MAME の設定。このフォルダーに置き、中のパスはこのフォルダーからの相対パスで書く |
+| `src/` | The shell. See [`src/README.md`](src/README.md) |
+| `vtermlib/` | Terminal library, font, demo and PC tests. See [`vtermlib/README.md`](vtermlib/README.md) |
+| `hal/` | Interface headers (`hal/include`), the SE/30 implementation (`hal/se30`), the 68030 part (`hal/m68030`), and tools that make and write floppy images (`hal/tools/se30`). See [`hal/README.md`](hal/README.md) |
+| `libc/` | `memcpy` / `memset` (needed because GCC generates calls to them), `memcmp` / `strchr`, and `printf` / `sprintf`. See [`libc/README.md`](libc/README.md) |
+| `third_party/fatfs/` | FatFs, a FAT file system library by ChaN, configured as read-only. See [`third_party/fatfs/README.md`](third_party/fatfs/README.md) |
+| `tests/` | Tests that run on the PC (`make test`). The terminal tests are in `vtermlib/tests/` |
+| `tools/common/` | `mksymtab.py` (builds the symbol table), `checkhelp.py` (checks that every command is registered), `serterm.py` (a terminal that connects to MAME's serial port) |
+| `macse30.ini`, `ui.ini` | MAME settings. They stay in this folder, and the paths in them are relative to it |
 
-## ソースの決まり
+## Source conventions
 
-リポジトリー全体（`src/`、`vtermlib/`、`hal/`、`libc/`）で同じ決まりを使います。
+The same conventions apply to the whole repository (`src/`, `vtermlib/`, `hal/`, `libc/`).
 
-**置き場所**
-- 機種に依存する部分はすべて `hal/` に置きます。`src/` と `vtermlib/` は `hal/include` のインターフェースだけを使い、レジスターやアドレスに触りません。
-- C の標準ライブラリーにある関数（`memcpy`、`printf` など）は `libc/` に置きます。
+**Where things go**
+- Everything machine-dependent goes in `hal/`. `src/` and `vtermlib/` use only the interface in `hal/include` and never touch registers or hardware addresses.
+- Functions that exist in the C standard library (`memcpy`, `printf` and so on) go in `libc/`.
 
-**名前**
-- ほかのファイルから使える名前（`static` でない関数と変数）には、`モジュール名_` の接頭辞を付けます。モジュール名はファイル名にそろえます（`vtdraw.c` なら `vtdraw_`）。
-- 機種に依存しないインターフェース（`hal/include/*.h`）の関数には、インターフェースの名前の接頭辞を付けます（`video_`、`keyboard_`、`timer_`、`beep_`、`platform_`、`serial_`、`rtc_`）。実装がどのファイルにあってもこの名前にします（`timer_now` は `via.c`、`platform_irq_count` は `irq.c`）。
-- SE/30 の中だけで使うものには、その部品の名前の接頭辞を付けます（`via_`、`irq_`、`adb_`、`asc_`、`trap_`）。
-- マクロと定数は大文字で書き、同じ接頭辞を付けます（`VTCORE_COLS`、`VTCORE_ATTR_BOLD`、`KEYBOARD_UP`）。
-- 型の名前は小文字で書き、同じ接頭辞を付けます（`struct vtcore_cell`）。
-- アセンブラーのエントリーは `モジュール名_…_entry` にします（`trap_exc_entry`、`irq_level1_entry`）。
-- `#define` の値は、数 1 つでもかっこでくくります（`#define VIA_IRQ_SR (0x04)`、`#define VTCORE_COLS (VIDEO_W / FONT_W)`）。アセンブラー（`.S`）の定義も同じです。かっこでくくらない例外は次のものです。
-  - 文字列（つなげて使うので、かっこを付けると壊れる。`#define MACHINE_NAME "SE/30"`）
-  - 属性や名前を作るマクロ（かっこがあると、属性や名前として使えない）
-  - 値のないマクロ（`#ifdef` で定義の有無を調べるだけのもの）
-  - 文の形のマクロ（式ではないので、かっこでくくれない）
-- `static` の関数と変数には接頭辞を付けません。名前は小文字とアンダースコアで付けます。
-- 接頭辞を付ける決まりの例外：C の標準の名前（`printf`、`memcpy`、`malloc`、`main` など）と、Mac のローメモリ変数（`MemTop`、`ROMBase` など。Inside Macintosh の名前のまま）
-- 使う側が用意する関数には、それが属するインターフェースの名前の接頭辞を付けます（`trap_fatal`、`fmt_putc`、`serial_irq`）。
+**Names**
+- Names visible to other files (functions and variables that are not `static`) get the prefix `module_`. The module name matches the file name (`vtdraw_` for `vtdraw.c`).
+- Functions in the machine-independent interface (`hal/include/*.h`) get the prefix of their interface (`video_`, `keyboard_`, `timer_`, `beep_`, `platform_`, `serial_`, `rtc_`), whichever file implements them (`timer_now` is in `via.c`, `platform_irq_count` in `irq.c`).
+- Names used only inside the SE/30 code get the prefix of the part they belong to (`via_`, `irq_`, `adb_`, `asc_`, `trap_`).
+- Macros and constants are in upper case with the same prefix (`VTCORE_COLS`, `VTCORE_ATTR_BOLD`, `KEYBOARD_UP`).
+- Type names are in lower case with the same prefix (`struct vtcore_cell`).
+- Assembler entry points are named `module_…_entry` (`trap_exc_entry`, `irq_level1_entry`).
+- The value of a `#define` is always parenthesized, even a single number (`#define VIA_IRQ_SR (0x04)`, `#define VTCORE_COLS (VIDEO_W / FONT_W)`). The same applies to definitions in assembler (`.S`). The exceptions are:
+  - Strings (they are concatenated, and parentheses would break that: `#define MACHINE_NAME "SE/30"`)
+  - Macros that produce attributes or names (they would not work with parentheses)
+  - Macros without a value (only tested with `#ifdef`)
+  - Macros that are statements (they are not expressions, so they cannot be parenthesized)
+- `static` functions and variables have no prefix. Their names use lower case and underscores.
+- Exceptions to the prefix rule: names from standard C (`printf`, `memcpy`, `malloc`, `main` and so on) and Mac low-memory variables (`MemTop`, `ROMBase` and so on, named as in Inside Macintosh)
+- Functions that the caller must provide get the prefix of the interface they belong to (`trap_fatal`, `fmt_putc`, `serial_irq`).
 
-**シェルのコマンド**
-- C の関数には `cmd_` の接頭辞を付けます（`cmd_help`、`cmd_d`）。
-- コマンドを足す手順は、`src/README.md` の「コマンドを足すとき」にあります。`help` や README への登録を忘れると、`make` がエラーになります。
+**Shell commands**
+- Their C functions get the prefix `cmd_` (`cmd_help`, `cmd_d`).
+- The steps for adding a command are in "Adding a command" in `src/README.md`. If you forget to register it in `help` or the README, `make` stops with an error.
 
-**コメント**
-- ほかのファイルから使う関数は、ヘッダーの宣言の前に Doxygen の形（`@brief`、`@param`、`@return`）で説明を書きます。`.c` の定義には書きません（二重に書くと食い違いやすいため）。
-- `static` の関数は、定義の前に 1〜2 行で何をするかを書きます。
-- ファイルの先頭には `@file` と `@brief` を書き、続けてそのファイルの役目としくみを書きます。
+**Comments**
+- Comments are written in Japanese.
+- Functions used from other files are documented in Doxygen form (`@brief`, `@param`, `@return`) at their declaration in the header. The definition in the `.c` file has no such comment (two copies tend to drift apart).
+- `static` functions have one or two lines before the definition saying what they do.
+- Each file starts with `@file` and `@brief`, followed by the role of the file and how it works.
 
-## ライセンス
+**Documents**
+- The English version is `name.md` and the Japanese version is `name.ja.md`. When you change one, change the other as well.
 
-MIT License（`LICENSE`）。`third_party/fatfs/` の FatFs は、FatFs のライセンス（`third_party/fatfs/LICENSE.txt`）に従います。
+## Language in the source
 
-Apple、Macintosh、SE/30 は Apple Inc. の商標です。このプロジェクトは Apple とは関係ありません。
+**Comments in the source code are in Japanese**, including the Doxygen comments in the headers. This is the author's deliberate choice, to keep the code easy for the author to maintain, and there are no plans to translate them. (FatFs in `third_party/fatfs/` keeps its original English comments.)
+
+Everything you interact with is in English: the commands, `help`, messages and errors of the shell on the SE/30, the messages of the PC tools and the build, and the names of functions, variables and macros. `make` checks that the text of `help` contains no Japanese.
+
+## License
+
+MIT License (`LICENSE`). FatFs in `third_party/fatfs/` is covered by its own license (`third_party/fatfs/LICENSE.txt`).
+
+Apple, Macintosh and SE/30 are trademarks of Apple Inc. This project is not affiliated with Apple.

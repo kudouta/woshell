@@ -1,8 +1,10 @@
-# src — woshell の本体
+# src — the woshell program
 
-プロンプト `-> ` に C の式に似た 1 行を打つと、その場で計算したり、プログラムの中の関数を名前で呼んだりできるシェルです。画面は `vtermlib/` の端末が描くので、エスケープシーケンスで文字の属性や倍幅の行なども使えます。ビルドの方法は、woshell の `README.md` にあります。
+English | [日本語](README.ja.md)
 
-特に意味はありませんが名前の「wo」は、日本語の「魚（うお）」から来ています。
+Type a line that looks like a C expression at the prompt `-> `, and the shell evaluates it on the spot or calls a function in the program by name. The screen is drawn by the terminal in `vtermlib/`, so you can also use escape sequences for character attributes, double-width lines and so on. Build instructions are in woshell's `README.md`.
+
+The name has no deep meaning: "wo" comes from "uo" (魚), a Japanese word for fish.
 
 ```
 -> x = 3 + 4 * 2
@@ -18,119 +20,119 @@ value = 0 = 0x0
 value = 0 = 0x0
 ```
 
-（`bold` は太字、`reverse` は白黒反転で表示されます。`printf` の値は出した文字の数で、エスケープシーケンスの文字も数えます。`d` で見えるのはプログラムの先頭で、中身はビルドごとに変わります）
+(`bold` appears in bold and `reverse` in reverse video. The value of `printf` is the number of characters written, including those in escape sequences. What `d` shows here is the start of the program, which changes with every build.)
 
-**状態**：実験的なものです。ほとんどの機能は、MAME と実機の両方で確認しました（「確認したこと」を参照）。
+**Status**: experimental. Most features have been tested both in MAME and on real hardware (see "What has been tested").
 
-## ファイル
+## Files
 
-| ファイル | 内容 |
+| File | Contents |
 |---|---|
-| `main.c` | 起動の処理 |
-| `shell.c` | 行の編集、式の解析と実行 |
-| `cmds.c` | 組み込みの関数（`cmd_…`） |
-| `help.c` | コマンドの一覧と説明（`help`） |
-| `complete.c`、`complete.h` | TAB での名前の補完 |
-| `disk.c`、`disk.h` | FatFs（`third_party/fatfs`）と SCSI のドライバーをつなぐ |
-| `wav.c`、`wav.h` | WAV ファイルの形式と、音のデータの場所を調べる |
-| `console.c` | 端末とシリアルに出す |
-| `symtab.h` | シンボルテーブルの形（テーブルそのものはビルドのときに作る） |
+| `main.c` | Startup |
+| `shell.c` | Line editing, parsing and evaluating expressions |
+| `cmds.c` | Built-in functions (`cmd_…`) |
+| `help.c` | List and descriptions of the commands (`help`) |
+| `complete.c`, `complete.h` | Name completion with Tab |
+| `disk.c`, `disk.h` | Connects FatFs (`third_party/fatfs`) to the SCSI driver |
+| `wav.c`, `wav.h` | Finds the format of a WAV file and where its sound data is |
+| `console.c` | Output to the terminal and the serial port |
+| `symtab.h` | Layout of the symbol table (the table itself is generated at build time) |
 
-## できること
+## Features
 
-- C の式（演算子の優先順位は C と同じ）、シェルの変数、文字列を使えます。
-- プログラムの関数を名前で呼び、変数を名前で読み書きできます（リンクのときに作るシンボルテーブルを使います）。
-- メモリの表示と書き換え、割り込みの回数の表示、時計（RTC）と PRAM の読み書き、シリアルの設定ができます。
-- 呼んだ関数がバスエラーなどを起こしたときや、本体の割り込みボタンを押したときは、シェルはプロンプトに戻ります。
-- 画面は 85 桁 × 28 行（6 × 12 ドットの文字）です。VT102 と xterm の一部のエスケープシーケンスが使えます（`vtermlib/README.md`）。
-- 画面に出すものは、エスケープシーケンスも含めてシリアルにも出します。PC の端末からも同じように使えます。
-- 本体の ROM から起動のアイコン（ROM がフロッピーから起動するときに画面の中央に出す 32 × 32 の絵）を読み、最初に出すメッセージの左に描きます。SE/30 の ROM でだけ出て、絵はこのリポジトリーには入っていません（`hal/README.md` の「ROM の起動のアイコン」）。画面がスクロールすると、文字と一緒に動いて消えます。
+- C expressions (with C operator precedence), shell variables and strings.
+- Calling the program's functions by name, and reading and writing its variables by name (using a symbol table made at link time).
+- Displaying and changing memory, showing interrupt counts, reading and writing the real-time clock (RTC) and PRAM, and setting up the serial port.
+- If a called function causes a bus error or similar, or you press the machine's interrupt button, the shell returns to the prompt.
+- The screen is 85 columns × 28 rows (6 × 12 pixel characters). Some VT102 and xterm escape sequences are supported (`vtermlib/README.md`).
+- Everything written to the screen, including escape sequences, is also sent to the serial port, so the shell can be used the same way from a terminal on a PC.
+- The startup icon (the 32 × 32 picture that the ROM shows in the middle of the screen when it boots from a floppy) is read from the machine's ROM and drawn to the left of the first message. It appears only with the SE/30 ROM, and the picture is not included in this repository ("The ROM's startup icon" in `hal/README.md`). When the screen scrolls, it moves with the text and disappears.
 
-## 書き方
+## Syntax
 
-1 行が 1 つの文です。
+Each line is one statement.
 
-| 書き方 | 意味 | 例 |
+| Form | Meaning | Example |
 |---|---|---|
-| 式 | 計算して、結果を `value = 11 = 0xb` のように 10 進と 16 進で出す。文字として表示できる値なら、`= 'A'` のように文字も出す | `3 + 4 * 2`、`0x1000 >> 4`、`'A'` |
-| 名前 = 式 | シェルの変数があればそこへ、なければプログラムの変数のメモリへ書く。どちらもなければシェルの変数を作る | `x = 5` |
-| 関数 引数, ... | 関数を呼ぶ（かっこなしでよい） | `d 0x80000, 64` |
-| 関数(引数, ...) | 式の中でも呼べる | `x = ticks() + 60` |
+| expression | Evaluates it and prints the result in decimal and hexadecimal, as in `value = 11 = 0xb`. If the value is a printable character, the character is shown too, as in `= 'A'` | `3 + 4 * 2`, `0x1000 >> 4`, `'A'` |
+| name = expression | Writes to the shell variable if there is one, otherwise to the memory of the program's variable. If neither exists, creates a shell variable | `x = 5` |
+| function argument, ... | Calls a function (parentheses are optional) | `d 0x80000, 64` |
+| function(argument, ...) | Can also be used inside an expression | `x = ticks() + 60` |
 
-- 数：10 進、`0x` で始まると 16 進、`0` で始まると 8 進、`'A'` は文字のコード
-- 文字列 `"..."` の値は、その文字列を置いたアドレスになります（文字列はシェルの中の 8KB の領域に置きます。いっぱいになると、古い文字列の場所から順に使い直します）。`\n` `\t` `\a`（ベル） `\e`（ESC） `\x41` などが使えます。
-- 名前：シェルの変数 → プログラムのシンボルテーブルの順に探します。関数の名前はそのアドレス、変数の名前はその中身（32 ビット）です。`&名前` でアドレス、`*式` でそのアドレスの 32 ビットを読み書きします。
-- 演算子：C と同じ優先順位の `* / % + - << >> < <= > >= == != & ^ | && || =` と、単項の `- ~ ! * & +`
-- 関数の引数は 10 個まで、すべて 32 ビットの整数として渡します。
+- Numbers: decimal, hexadecimal if they start with `0x`, octal if they start with `0`. `'A'` is a character code
+- The value of a string `"..."` is the address where it is stored (strings go into an 8KB area inside the shell. When it is full, the space of the oldest strings is reused first). `\n` `\t` `\a` (bell) `\e` (ESC) `\x41` and so on can be used.
+- Names: looked up first among the shell variables, then in the program's symbol table. The name of a function is its address; the name of a variable is its contents (32 bits). `&name` gives the address, and `*expression` reads or writes the 32 bits at that address.
+- Operators: `* / % + - << >> < <= > >= == != & ^ | && || =` with the same precedence as in C, and unary `- ~ ! * & +`
+- A function takes up to 10 arguments, all passed as 32-bit integers.
 
-### 組み込みの関数（`help` で一覧）
+### Built-in functions (`help` lists them)
 
-C では `cmd_` で始まる関数です（`cmd_help`、`cmd_d`）。シンボルテーブルには `cmd_` を外した名前でも入るので、`help`、`d` のように打てます（`cmd_help` と打っても同じです）。
+In C, these are functions whose names start with `cmd_` (`cmd_help`, `cmd_d`). The symbol table also holds their names without `cmd_`, so you can type `help` or `d` (typing `cmd_help` does the same).
 
-| 関数 | 内容 |
+| Function | Description |
 |---|---|
-| `help [名前]` | 組み込みの関数の一覧を、分類ごとに出す。`help beep` のように名前を付けると、その使い方を出す |
-| `d [addr[,n[,width]]]` | メモリを表示する（n 個、幅は 1/2/4 バイト。addr を省略すると前回の続きから） |
-| `m addr[,width]` | メモリを書き換える（16 進で入力する。Enter で次のアドレスへ進み、`.` で終わる） |
-| `printf "fmt", ...` | 書式を付けて出す（`%d %x %s %c %u %o %p`。幅、左寄せの `-`、0 で埋める `0` も使える） |
-| `h` / `vars` | 入力の履歴を出す / シェルの変数を出す |
-| `mem` | メモリの配置（使える RAM の範囲と、プログラムの位置）を出す |
-| `malloc n` / `free p` | メモリを、プログラムのある RAM の範囲（`mem` の 1 行目）から取る（解放のしくみがないので、`free` は何もしない） |
-| `ticks` / `delay n` | 垂直同期の回数を返す / 垂直同期を n 回待つ |
-| `irqs` | 割り込みのレベルごとの回数と、処理されなかった割り込みの回数とその要因を出す |
-| `date` | 時計（RTC）の日時を出す |
-| `setdate 年,月,日[,時,分,秒]` | 時計（RTC）を合わせる（1904〜2039 年） |
-| `pram [addr[,n]]` / `pramw addr, v` | PRAM（256 バイト）を表示する / 1 バイト書き換える |
-| `cls` / `version` / `reboot` | 画面を消す / バージョンを出す（woshell の `README.md` の「バージョン」） / ROM から起動し直す |
-| `serial` | 使っているシリアルポートと速さ、送受信のバイト数、エラーの数を出す |
-| `port 'a'` / `port 'b'` | モデムポート / プリンターポートに切り替える |
-| `baud n` | シリアルの速さを変える（300〜57600 のうち 115200 を割り切れるもの（9600、19200、38400、57600 など）と、115200、230400） |
-| `serout 0` / `serout 1` | 画面に出すものをシリアルにも出すのをやめる / 出す |
-| `scrbench [lines]` | 画面の読み書きの時間と、スクロールの速さを測る |
-| `beep [hz[,ms]]` | 音を鳴らす（省略すると 880Hz、120ms） |
-| `wo` | 魚 `<o))))><` が今の行を右から左へ泳いでいく（垂直同期 2 回で 1 桁進む。実機なら約 3 秒） |
-| `mmu [addr]` | MMU とキャッシュの状態と、変換テーブルの概要を出す。アドレスを渡すと、そのアドレスがどの物理アドレスに変換されるかも出す（`hal/README.md` の「MMU とキャッシュ」） |
-| `ramscan [start[,end]]` | 物理 RAM がどこにあるかを 1MB ごとに調べる（省略すると、先頭から 128MB まで調べる。24 ビットのモードのときは、ROM が見つけた RAM の終わりから。書いた値は、調べ終えるまでに元に戻す。`hal/README.md` の「RAM の量」） |
-| `mode32 [n[,start[,end]]]` | 32 ビットのモードで調べる（調査用。24 ビットのまま動いているときは、一時的に切り替える）。`n` は 0 = 今の状態を出すだけ、1 = 画面（1 秒だけ白黒を反転）、2 = RAM（省略すると 16MB まで）、3 = バンク B を `$0400 0000` からにして RAM（省略すると 128MB まで）。`hal/README.md` の「32 ビットへの切り替え」 |
-| `fd [drive]` | フロッピードライブの 16 個のレジスターの状態を出す（drive は 0 = 内蔵、1 = 外付け。調査用） |
-| `fdcmd drive,reg[,us]` | ドライブにコマンドを送る（2 = モーターを回す、6 = 止める、7 = 取り出す など。調査用） |
-| `fdseek drive,track[,us]` | ヘッドをトラック 0 まで戻してから、指定のトラック（0〜79）へ動かす。us は、ドライブがレジスター 1 で「ステップ中」を示さないときに、1 ステップごとに追加で待つ時間（省略すると 12000µs。調査用） |
-| `fdtach [drive]` | モーターを回して、タコメーターのパルスを 1 秒数える（1 回転に 60 パルスなので、1 秒に数えた数がそのまま毎分の回転数（rpm）になる。調査用） |
-| `fdwatch drive,reg` | レジスター 1 つを読み続け、変わるたびに時刻と値を出す（キーを押すと終わる。8 ならディスクの出し入れ。調査用） |
-| `scsi` | SCSI の機器の一覧（ID、種類、名前、容量）を出す |
-| `scsipart id` | SCSI のディスクのパーティションの一覧（Apple のパーティションマップ）を出す |
-| `scsiread id,block[,n[,addr]]` | SCSI のディスクから n ブロック（省略すると 1）を読んで表示する。`addr` を渡すと、表示せずにそのアドレスの RAM へ読み込み、かかった時間を出す（プログラムのある所には読み込まない） |
-| `mount id` | SCSI のディスクの FAT を使えるようにする（FAT12 / FAT16 / FAT32） |
-| `ls ["フォルダー"]` | ファイルの一覧（日時、大きさ、名前）を出す。省略すると最上位のフォルダー |
-| `cat "ファイル"` | テキストのファイルを画面に出す（キーを押すと止まる） |
-| `load "ファイル", addr` | ファイル全体を `addr` の RAM に読み込み、大きさを返す（プログラムのある所には読み込まない） |
-| `wav "ファイル"[, addr]` | WAV のファイルを RAM に読み込んで鳴らす（`+` と `-` で音量を変える。ほかのキーを押すと止まる）。`addr` を省略すると、空いている RAM のうち、いちばん大きい範囲の先頭に読み込む |
-| `wavmem addr` | RAM に読み込んである WAV を鳴らす |
-| `vol [1-7]` | WAV とベルの音量を変える（省略すると、今の音量を出すだけ。起動したときは 5） |
-| `adb` | ADB の機器の一覧（アドレス、種類、R3、受け取った R0 の数と最後の値）と、バスの統計（送ったコマンド、応答なし、サービス要求、問い合わせで届いたデータ、送り直しの回数）を出す（調査用） |
-| `adbscan` | ADB の機器を探し直す（アドレス 1〜15 に Talk R3 を送る。調査用） |
-| `adbtalk addr,reg` | Talk を送り、応答を出す（調査用） |
-| `adblisten addr,reg,n,b0,...` | Listen で n バイト（0〜7）を機器のレジスターに書く（調査用。例：`adblisten 3,3,2,0x05,0xFE` でマウスをアドレス 5 へ移す） |
-| `adbwatch addr` | 1 つの機器から R0 を受け取るたびに、時刻と値を出す（キーを押すと終わる。調査用） |
-| `mouse` | マウスの動き（コマンドを始めてからの合計）とボタンを出し続ける（キーを押すと終わる） |
-| `kbd [1-2]` | キーボードの配列を切り替える。1 = US、2 = JIS（省略すると、今の配列を出すだけ） |
-| `kbdtest` | 押したキーと離したキーの、キーコードと文字を出し続ける（Esc を押すと終わる） |
-| `fdeject [drive[,us]]` | ディスクを取り出し、出るまで待つ（レジスター 8 が H になるまで最大 2 秒。`us` は PH3（ドライブへの信号線の 1 本）を H にしておく時間で、省略すると 10µs） |
+| `help [name]` | Lists the built-in functions by group. With a name, as in `help beep`, shows how to use that function |
+| `d [addr[,n[,width]]]` | Displays memory (n items of 1/2/4 bytes. Without addr, continues from the last time) |
+| `m addr[,width]` | Changes memory (enter values in hexadecimal. Enter moves to the next address, `.` ends) |
+| `printf "fmt", ...` | Formatted output (`%d %x %s %c %u %o %p`. Width, `-` for left alignment and `0` for zero padding also work) |
+| `h` / `vars` | Shows the input history / the shell variables |
+| `mem` | Shows the memory layout (ranges of usable RAM and the location of the program) |
+| `malloc n` / `free p` | Allocates memory from the RAM range that holds the program (the first line of `mem`). There is no mechanism to release memory, so `free` does nothing |
+| `ticks` / `delay n` | Returns the number of vertical syncs / waits for n vertical syncs |
+| `irqs` | Shows the number of interrupts at each level, and the number and cause of unhandled ones |
+| `date` | Shows the date and time of the real-time clock (RTC) |
+| `setdate year,month,day[,hour,min,sec]` | Sets the real-time clock (RTC) (years 1904 to 2039) |
+| `pram [addr[,n]]` / `pramw addr, v` | Displays PRAM (256 bytes) / changes one byte |
+| `cls` / `version` / `reboot` | Clears the screen / shows the version ("Versions" in woshell's `README.md`) / restarts from the ROM |
+| `serial` | Shows the serial port in use, its speed, the bytes sent and received, and the error counts |
+| `port 'a'` / `port 'b'` | Switches to the modem port / printer port |
+| `baud n` | Changes the serial speed (speeds from 300 to 57600 that divide 115200 evenly, such as 9600, 19200, 38400 and 57600, plus 115200 and 230400) |
+| `serout 0` / `serout 1` | Stops / resumes copying screen output to the serial port |
+| `scrbench [lines]` | Measures screen read and write times and scrolling speed |
+| `beep [hz[,ms]]` | Plays a sound (880Hz for 120ms by default) |
+| `wo` | The fish `<o))))><` swims from right to left along the current line (one column every 2 vertical syncs, about 3 seconds on real hardware) |
+| `mmu [addr]` | Shows the state of the MMU and caches and an outline of the translation table. Given an address, also shows which physical address it translates to ("MMU and caches" in `hal/README.md`) |
+| `ramscan [start[,end]]` | Looks for physical RAM in 1MB steps (by default, from the start up to 128MB; in 24-bit mode, from the end of the RAM found by the ROM. Changed values are restored by the end of the scan. "Amount of RAM" in `hal/README.md`) |
+| `mode32 [n[,start[,end]]]` | Runs checks in 32-bit mode (for investigation. Switches temporarily if running in 24-bit mode). `n` is 0 = only show the current state, 1 = the screen (inverts black and white for 1 second), 2 = RAM (up to 16MB by default), 3 = RAM with bank B starting at `$0400 0000` (up to 128MB by default). "Switching to 32-bit mode" in `hal/README.md` |
+| `fd [drive]` | Shows the state of the 16 registers of a floppy drive (drive is 0 = internal, 1 = external. For investigation) |
+| `fdcmd drive,reg[,us]` | Sends a command to the drive (2 = motor on, 6 = motor off, 7 = eject, and others. For investigation) |
+| `fdseek drive,track[,us]` | Returns the head to track 0, then moves it to the given track (0 to 79). us is an extra wait per step, for drives that do not signal "stepping" in register 1 (12000µs by default. For investigation) |
+| `fdtach [drive]` | Runs the motor and counts tachometer pulses for 1 second (there are 60 pulses per revolution, so the count per second equals the speed in rpm. For investigation) |
+| `fdwatch drive,reg` | Keeps reading one register and prints the time and value whenever it changes (any key ends it. Register 8 shows disk insertion and removal. For investigation) |
+| `scsi` | Lists the SCSI devices (ID, type, name, capacity) |
+| `scsipart id` | Lists the partitions of a SCSI disk (Apple partition map) |
+| `scsiread id,block[,n[,addr]]` | Reads n blocks (1 by default) from a SCSI disk and displays them. Given `addr`, loads them into RAM at that address instead of displaying them, and prints the time taken (it refuses to overwrite the program) |
+| `mount id` | Makes the FAT volume of a SCSI disk available (FAT12 / FAT16 / FAT32) |
+| `ls ["folder"]` | Lists files (date and time, size, name). The top folder by default |
+| `cat "file"` | Shows a text file on the screen (any key stops it) |
+| `load "file", addr` | Loads a whole file into RAM at `addr` and returns its size (it refuses to overwrite the program) |
+| `wav "file"[, addr]` | Loads a WAV file into RAM and plays it (`+` and `-` change the volume. Any other key stops it). Without `addr`, it is loaded at the start of the largest range of free RAM |
+| `wavmem addr` | Plays a WAV file already loaded in RAM |
+| `vol [1-7]` | Changes the volume of WAV files and the bell (without an argument, only shows the current volume. It is 5 at startup) |
+| `adb` | Lists the ADB devices (address, type, R3, number of R0 values received and the last one) and bus statistics (commands sent, no replies, service requests, data received by polling, number of restarts) (for investigation) |
+| `adbscan` | Searches for ADB devices again (sends Talk R3 to addresses 1 to 15. For investigation) |
+| `adbtalk addr,reg` | Sends Talk and shows the reply (for investigation) |
+| `adblisten addr,reg,n,b0,...` | Writes n bytes (0 to 7) to a device register with Listen (for investigation. Example: `adblisten 3,3,2,0x05,0xFE` moves the mouse to address 5) |
+| `adbwatch addr` | Prints the time and value each time R0 is received from one device (any key ends it. For investigation) |
+| `mouse` | Keeps showing the mouse movement (total since the command started) and the button (any key ends it) |
+| `kbd [1-2]` | Switches the keyboard layout. 1 = US, 2 = JIS (without an argument, only shows the current layout) |
+| `kbdtest` | Keeps showing the key code and character of each key pressed and released (Esc ends it) |
+| `fdeject [drive[,us]]` | Ejects the disk and waits until it is out (up to 2 seconds, until register 8 goes H. `us` is how long PH3, one of the signal lines to the drive, is held H. 10µs by default) |
 
-SCSI とファイルのコマンドは読むだけです。ディスクに書き込む機能はありません。
+The SCSI and file commands only read. Nothing can write to a disk.
 
-### コマンドを足すとき
+### Adding a command
 
-1. `cmds.h` に `cmd_名前` の宣言と、Doxygen のコメントを書きます。
-2. `cmds.c` に関数を書きます。
-3. `help.c` の `help_items` の、合う分類に 1 項目足します。英語で、使い方と短い説明を書きます。番号に意味があるとき、省略したときの値がわかりにくいとき、注意があるときは、補足も書きます（4 行まで）。
-4. 上の表に 1 行足します。くわしい説明は、こちらに書きます。
+1. In `cmds.h`, write the declaration of `cmd_name` with a Doxygen comment.
+2. In `cmds.c`, write the function.
+3. In `help.c`, add an entry to the right group of `help_items`, with the usage and a short description in English. Add details (up to 4 lines) if numbers have special meanings, if the defaults are not obvious, or if there is something to be careful about.
+4. Add a row to the table above, in both `README.md` and `README.ja.md`. Detailed descriptions go there.
 
-3 と 4 を忘れたり、`help` の説明が画面の幅（85 桁）に収まらなかったりすると、`make` がエラーになります（`tools/common/checkhelp.py`）。
+If you forget step 3 or 4, or a description in `help` does not fit the width of the screen (85 columns), `make` stops with an error (`tools/common/checkhelp.py`).
 
-### FAT のファイル
+### Files on FAT disks
 
-`mount` でディスクを選ぶと、`ls`、`cat`、`load` でファイルを読めます。
+Choose a disk with `mount`, then read its files with `ls`, `cat` and `load`.
 
 ```
 -> mount 2
@@ -140,15 +142,15 @@ value = 0 = 0x0
 -> load "Sound files/beep.wav", 0x4000000
 ```
 
-- フォルダーの区切りは `/` です。名前の大文字と小文字は区別しません。長いファイル名も使えます。
-- 名前と `cat` で表示できるのは、ASCII の文字だけです。日本語の名前は `?` になり、指定もできません。
-- パーティションのあるディスクでは、最初に見つかった FAT のパーティションを使います。exFAT と、Mac OS の HFS は読めません。
-- ディスクを取り替えたときは、もう一度 `mount` してください。
-- 読み込みの速さは、ディスクのクラスターの大きさで変わります。クラスターごとに SCSI のコマンドを送るので、クラスターが小さいほど遅くなります（実機では、512 バイトで 85KB/s、8KB で 184KB/s）。FAT のディスクを作るときは、クラスターを 8KB 以上にするのがおすすめです。
+- Folders are separated with `/`. Names are not case-sensitive. Long file names work.
+- Only ASCII characters can be shown, in names and by `cat`. Other characters in names, such as Japanese, appear as `?`, and such files cannot be opened.
+- On a partitioned disk, the first FAT partition found is used. exFAT and the Mac OS HFS cannot be read.
+- After changing the disk, run `mount` again.
+- Loading speed depends on the cluster size of the disk. One SCSI command is sent per cluster, so smaller clusters are slower (on real hardware, 85KB/s with 512 bytes and 184KB/s with 8KB). When making a FAT disk, clusters of 8KB or more are recommended.
 
-### WAV の再生
+### Playing WAV files
 
-`mount` したディスクの WAV を、`wav` で鳴らせます。
+`wav` plays a WAV file from the mounted disk.
 
 ```
 -> wav "st16.wav"
@@ -157,100 +159,100 @@ value = 0 = 0x0
 underruns 0, refill max 6990 us
 ```
 
-- 鳴らせるのは、圧縮していない PCM の 8、16、24 ビットで、モノラルかステレオの WAV です。
-- ASC（音源の IC）に合わせて、8 ビット、約 22kHz に直しながら鳴らします。元のファイルの音質は、そのままでは出ません。
-- ファイル全体を RAM に読み込んでから鳴らすので、RAM に入る大きさのファイルだけを鳴らせます。
-- `underruns` は、補充が間に合わずに音が途切れた回数です。`refill max` は、1 回の補充にかかった最大の時間です。
+- It plays uncompressed PCM files with 8, 16 or 24 bits, mono or stereo.
+- The sound is converted to 8 bits at about 22kHz during playback to suit the ASC (the sound chip), so you do not hear the full quality of the original file.
+- The whole file is loaded into RAM before playing, so it must fit in RAM.
+- `underruns` is the number of times the sound broke up because a refill came too late. `refill max` is the longest time one refill took.
 
-プログラムの中の関数（`beep`、`vt_puts`、`memset` など）も同じように名前で呼べます。
+Functions inside the program (`beep`, `vt_puts`, `memset` and so on) can be called by name in the same way.
 
-`setdate` と `pramw` は、本体の時計（RTC）と設定を書き換えます。実機の PRAM を書き換えると Mac OS の設定が変わるので、`pramw` は、PRAM の中で使われていないことがわかっているアドレスで試してください。
+`setdate` and `pramw` change the machine's real-time clock (RTC) and settings. Changing PRAM on a real machine changes Mac OS settings, so try `pramw` only on a PRAM address that you know is unused.
 
-### キー
+### Keys
 
-| キー | 動作 |
+| Key | Action |
 |---|---|
-| ← → / Control-B、Control-F | カーソルを動かす |
-| Home、End / Control-A、Control-E | 行の先頭 / 終わりへ |
-| Delete（PC の Backspace に当たるキー） | 前の文字を消す |
-| 拡張キーボードの Del（PC の Delete に当たるキー）、Control-D | 後ろの文字を消す |
-| Control-U / Control-K | 行を消す / カーソルから後ろを消す |
-| ↑ ↓ / Control-P、Control-N | 履歴（16 行）をたどる |
-| Tab | カーソルの前の名前を補完する。1 つに決まらなければ、共通する所まで入れるか、候補を並べて出す |
-| Control-C | 入力をやめる |
-| Control-L | 画面を消す |
+| ← → / Control-B, Control-F | Move the cursor |
+| Home, End / Control-A, Control-E | Go to the start / end of the line |
+| Delete (Backspace on a PC) | Delete the character before the cursor |
+| Del on the extended keyboard (Delete on a PC), Control-D | Delete the character at the cursor |
+| Control-U / Control-K | Delete the line / everything after the cursor |
+| ↑ ↓ / Control-P, Control-N | Go through the history (16 lines) |
+| Tab | Complete the name before the cursor. If there is more than one match, insert the part they share, or list them |
+| Control-C | Cancel the input |
+| Control-L | Clear the screen |
 
-Tab の候補は、コマンドとシェルの変数です。当てはまるものがなければ、プログラムの関数と変数から探します。文字列 `"..."` の中では補完しません（ファイルの名前の補完はありません）。
+Tab completes commands and shell variables. If none match, it looks through the program's functions and variables. It does nothing inside a string `"..."` (file names are not completed).
 
-キーは押し続けると 0.5 秒後から 1 秒に 20 回繰り返します（ADB のキーボードは自分では繰り返さないので、ソフトウェアで繰り返しを作っています）。
+Holding a key down repeats it 20 times a second after 0.5 seconds (an ADB keyboard does not repeat by itself, so this is done in software).
 
-文字の配列は、US（物理配列は ANSI）と JIS の 2 つです。起動したときは US で、`kbd 2` で JIS に切り替わります。シリアルの端末から打つ文字は、配列の影響を受けません。
+There are two character layouts: US (ANSI physical layout) and JIS. The shell starts with US, and `kbd 2` switches to JIS. The layout does not affect characters typed on a serial terminal.
 
-- JIS で起動したいときは、`make KEYBOARD=jis` でビルドします
-- Option キーとの組み合わせと、ASCII にない文字には対応していません。ISO のキーボードの配列もありません
-- MAME で日本語キーボードを使うときは、ルートの README の「動かすときの補足」を見てください
+- To start with JIS, build with `make KEYBOARD=jis`
+- Combinations with the Option key and non-ASCII characters are not supported. There is no layout for ISO keyboards
+- To use a Japanese keyboard in MAME, see "Notes on running" in the top-level README
 
-## しくみ
+## How it works
 
 ```
-keyboard -> VTermLib -> shell.c     キーを ESC [ A などのバイト列にして渡す
-serial   -------------> shell.c     シリアルから来たバイト列もそのまま渡す
-                        shell.c     行の編集、式の解析と実行
-shell.c  -> console.c -> VTermLib   エスケープシーケンスを解釈して画面に描く
-                      -> serial     同じバイト列をシリアルにも送る
+keyboard -> VTermLib -> shell.c     keys arrive as byte sequences such as ESC [ A
+serial   -------------> shell.c     bytes from the serial port are passed on as they are
+                        shell.c     line editing, parsing and evaluating expressions
+shell.c  -> console.c -> VTermLib   interprets escape sequences and draws the screen
+                      -> serial     the same bytes are also sent to the serial port
 ```
 
-割り込み、割り込みボタン、シリアル、時計（RTC）のくわしいしくみは `hal/README.md` にあります。
+Interrupts, the interrupt button, the serial port and the real-time clock (RTC) are explained in `hal/README.md`.
 
-## シリアル
+## Serial port
 
-起動したときの設定は、モデムポート、115200bps、8 ビット、パリティなし、ストップビット 1 です。
+The settings at startup are the modem port, 115200bps, 8 bits, no parity, 1 stop bit.
 
-- 画面に出すものは、すべてシリアルにも出します。改行は CR LF にして送ります。エスケープシーケンスもそのまま送るので、PC の端末にも同じ文字の属性が出ます。
-- 端末から打った文字は、キーボードと同じように受け取ります。Enter（CR、CR LF、LF のどれでも）、Backspace（0x7F / 0x08）、矢印・Home・End・Delete（エスケープシーケンス）が使えます。
-- 速さは `baud` で変えます（選べる速さは上の表にあります。115200 と 230400 は、実機では両方のポートで動きました）。
-- MAME は 115200bps と 230400bps の通信を再現していないため、起動したときの速さのままではシリアルに何も出ません。MAME でシリアルを使うときは、先に画面で `baud 9600` を実行してください。送信が進まないときは、0.25 秒ほど待ってから送り残しを捨てるので、シェルは止まりません。
-- ケーブルの配線（mini-DIN8 と DB9）としくみは、`hal/README.md` の「シリアル」と「ケーブルの配線」にあります。MAME でのつなぎ方は woshell の `README.md` の「動かすときの補足」にあります。
+- Everything written to the screen is also sent to the serial port. Line breaks are sent as CR LF. Escape sequences are sent as they are, so a terminal on a PC shows the same character attributes.
+- Characters typed on the terminal are treated like those from the keyboard. Enter (CR, CR LF or LF), Backspace (0x7F / 0x08), and the arrow keys, Home, End and Delete (escape sequences) work.
+- Change the speed with `baud` (the table above lists the available speeds. 115200 and 230400 worked on both ports on real hardware).
+- MAME does not emulate 115200bps and 230400bps, so nothing comes out of the serial port at the startup speed. To use the serial port in MAME, first run `baud 9600` on the screen. If sending makes no progress, the shell waits about 0.25 seconds and discards the unsent data, so it does not hang.
+- The cable wiring (mini-DIN8 and DB9) and how the port works are in "Serial ports" and "Cable wiring" in `hal/README.md`. How to connect in MAME is in "Notes on running" in woshell's `README.md`.
 
-## 確認したこと
+## What has been tested
 
-- PC：端末（VTermLib）の内部処理のテスト（`make test`。項目は `vtermlib/README.md` の「確認したこと」）、名前の補完のテスト（`tests/test_complete.c`、16 項目）、WAV の読み取りのテスト（`tests/test_wav.c`、13 項目。短すぎるファイルや、長さの値が正しくないファイルも含む）
-- MAME：起動、ROM の起動のアイコン、`help`、式と変数、`printf` でのエスケープシーケンス（太字、反転、下線、倍幅の行、線画文字）、`beep` の呼び出し、`serial`（送ったバイト数が増える）、`date`、`d`、`mmu`、`ramscan`（RAM 2MB・8MB・32MB）、バスエラーからプロンプトへの復帰、`wo`、端末デモ（vtermlib のデモ）
-- 実機（2026-11-20）：起動、ROM の起動のアイコン、`help`、式と変数、エラーの表示、`printf` でのエスケープシーケンス（太字、反転、下線、倍幅の行）、`wo`、`beep`、`d`、`irqs`、`mmu`、`date`、`setdate`、`pram`、`pramw`、`serial`、`port`（2026-11-29、両方のポートで 9600 / 115200 / 230400bps の送受信）、`scrbench`、アドレスエラーからプロンプトへの復帰、キーボード（編集、履歴、繰り返し、Shift、Caps Lock）、割り込みボタン、`reboot`。くわしい結果は woshell の `README.md` の「実機で確認した項目」にあります
-- 実機（2026-12-05〜06、内蔵の SuperDrive と 2HD・2DD のディスク）：フロッピーのコマンド（H と L は信号の高い / 低い。ドライブのレジスターは、L のときが「はい」）
-  - `fd`：SWIM のアドレス $50F1 6000 は、ROM がローメモリ変数 IWM に残した値と同じでした。IWM モードへの切り替えも働き、SWIM の状態のバイトは `0x37` です。内蔵のドライブでは、レジスター 5 が H（SuperDrive）、6 が H（両面）、7 が L（ドライブあり）でした。2HD を入れると、8（ディスクあり）と F が L になります。`fd 1`（外付けなし）では 16 個のレジスターがすべて H でした
-  - 2DD：レジスター F が H でした。レジスター 9 は、ディスクの書き込み禁止のタブを禁止の側にすると L でした。回転数は 2HD と同じです
-  - `fdcmd`：コマンド 9（MFM にする）でレジスター D が L から H に、コマンド D（GCR にする）で L に戻ります。レジスター D は L が GCR です。MFM にしてもトラック 64 の回転数は 589rpm のままで、理由はまだわかりません
-  - `fdwatch 0,8`：ディスクを入れると H から L に変わります
-  - `fdeject`：PH3 は 10µs のパルスで足り、214〜217ms でディスクが出ます
-  - `fdtach`：トラック 0・16・32・48・64 で 394・429・472・525・588rpm でした。2HD のディスクでも、GCR のゾーンごとの速さで回ります
-  - `fdseek`：1 ステップごとに追加で待つ時間は、既定を 12ms にしました。5ms では足りないことがあったためです。もっと短くできるかは調べていません
-    - この SuperDrive は、ステップ中にレジスター 1 を L にしません（2ms 以内には見えませんでした）。続けて送ったステップは遅れて実行されるので、待たずに送ると、トラック 0 に着くのがループの後になります（224ms 後に L になりました）
-    - 1 ステップごとに 5ms 追加で待つと 40 トラック戻れましたが、`fdtach` でモーターを回した後は、5ms では足りないことがありました
-    - 12ms 追加すると、モーターを回した後でも、64 トラック外へ動いてから、ちょうどトラック 0 に戻れました
-- MAME（2026-12-20）：`adb` でキーボード（アドレス 2）とマウス（アドレス 3）が見つかる（R3 はどちらも handler $01）、`adbtalk`（応答のないアドレスは no reply（応答なし）と出る）、`adbwatch 2`、`mouse` の起動と終わり（マウスを動かすのは MAME ではまだ試していない）
-- 実機（2026-12-20、Apple のキーボードとマウス）：
-  - `adb` でキーボード（アドレス 2）とマウス（アドレス 3）が見つかる（R3 の handler はどちらも $02）。`adbtalk`、`adbwatch 3`、`mouse`（右と下に動かすと x と y が増え、ボタンも出る）も動く。マウスを使っても、キーボードは今までどおり使える
-  - `adblisten 3,3,2,0x05,0xFE` で、マウスがアドレス 5 に移った。そのあと `adbtalk 3,3` は no reply、`adbtalk 5,3` は応答あり。`adbscan` では、アドレス 5 に other（種類がわからない機器）として出た。`adbwatch 5` で動きを読めた
-  - `adblisten 5,3,2,0x03,0xFE` で、アドレス 3 に戻った
-  - handler を 1 にする Listen では、このマウスの handler は変わらなかった
-- 実機（2026-12-31）：`ramscan`（128MB まで調べ終わる）、`mode32`（0〜3 のすべて。`3` では RAM が 20MB 見える）、32 ビットのモードのままの起動と `reboot`（RAM 20MB）。結果は `hal/README.md` の「RAM の量」にあります
-- MAME（2026-12-31）：`scsi`、`scsipart`、`scsiread`。中身のわかるテスト用のディスクから 1,024 ブロックを読み、最初と最後の値が合う。32 ビットのモードで、8MB より上（`$0180 0000`）にも読み込める。読み込みの途中で割り込みボタンを押しても、次のコマンドは動く。速さは約 213KB/s（MAME の値なので、実機とは違う）
-- 実機（2027-01-01、540MB の SCSI ディスクのエミュレーター、ID 1）：
-  - `scsi`：名前と容量（512 バイト × 1,105,920 ブロック）が出る。機器のない ID を指定した `scsipart` と `scsiread` は、`no device` を出して終わる
-  - `scsipart 1`：パーティションが 3 つ（`Apple_partition_map`、`Apple_Driver43`、`Apple_HFS`）出る。最後のパーティションの終わりは、ディスクの容量と合う
-  - `scsiread`：ブロック 0 の先頭は `45 52`（`ER`。Apple のディスクの印）で、そこに書かれたブロック数も容量と合う。最後のブロックも読める
-  - `scsiread 1,0,2048,0x4000000`：1MB を 5,169ms（198KB/s）で読み込めた。先頭の 32 バイトは、画面に表示したブロック 0 と同じ。残りの中身は照らし合わせていない
-- MAME（2027-01-01）：`mount`、`ls`、`cat`、`load`。パーティションのある FAT32（64MB）と、パーティションのない FAT16（32MB）から、長い名前の 999,999 バイトのファイルを読み、先頭と末尾の値が合う。読み込みの途中で割り込みボタンを押しても、次のコマンドは動く。HFS のディスク、機器のない ID、ないファイル、プログラムのあるアドレスを指定すると、エラーを出して終わる
-- 実機（2027-01-01、FAT32（64MB）のテスト用のディスク、ID 3）：
-  - `mount 3`、`ls`、`ls "Sound files"`、`cat "readme.txt"` が、MAME と同じ結果になる。HFS のディスク（ID 1）の `mount` は `no FAT volume` を出して終わる
-  - `load`：999,999 バイトのファイルを `$0400 0000` に読み込み、末尾の値が合う。11,428ms（85KB/s）かかった。このディスクは 1 クラスターが 512 バイトなので、SCSI のコマンドを約 2,000 回送っている
-  - 1 クラスターが 8KB の FAT16（64MB、ID 4）では、同じファイルを 5,286ms（184KB/s）で読み込めた。末尾の値も合う
-- MAME（2027-01-01）：`wav`、`wavmem`。8,000Hz、22,050Hz、44,100Hz、48,000Hz の WAV（8、16、24 ビット、モノラルとステレオ）を鳴らして出力を録音し、音の高さと長さが合う。キーと割り込みボタンで止まり、そのあとの `beep` も鳴る。WAV でないファイルは、エラーを出して終わる
-- 実機（2027-01-01）：
-  - `wav`：22,050Hz（8 ビットのモノラル、16 ビットのステレオ）と 44,100Hz（16 ビットのステレオ）の WAV で、`underruns` は 0。1 回の補充にかかった最大の時間は、順に 1,376µs、2,456µs、4,341µs（補充は約 16.7ms ごと）。60 秒の WAV が途切れなく鳴る。再生中にキーを押すと止まる
-  - 8,000Hz（16 ビットのモノラル）と 48,000Hz（24 ビットのモノラル）の WAV も鳴る
-  - `wavmem`：`load` で RAM に読み込んだ WAV が鳴る
-  - `vol` と、再生中の `+`、`-`：音の大きさが変わる
-- MAME（2027-01-01）：`kbd` で US と JIS を切り替え、JIS の記号がすべて正しく出る（日本語キーボードの PC で、`-ctrlr jis` を付けて手でも打って確認）。`kbdtest`、`make KEYBOARD=jis` のビルド。`help` の一覧が 1 画面に収まり、`help fdcmd` などで説明が出る。Tab でコマンド、変数、関数の名前を補完できる
-- まだ確認していないこと：`kbd`、`kbdtest`、新しい `help`、Tab での補完の実機での動作、Apple の JIS キーボード、実機でのステレオの WAV の左右の向き、Windows や Linux で書いた FAT のディスク、実機での SCSI のエラーからの復帰、9600 / 115200 / 230400bps 以外の速さ、実機でのバスエラーからの復帰、MAME でのシリアルの送受信（端末につないだ状態）、MFM にしても回転数が GCR のときと同じままになる理由
+- PC: tests of the terminal core (VTermLib) (`make test`. The items are in "What has been tested" in `vtermlib/README.md`), of name completion (`tests/test_complete.c`, 16 checks) and of WAV parsing (`tests/test_wav.c`, 13 checks, including files that are too short or contain wrong lengths)
+- MAME: startup, the ROM's startup icon, `help`, expressions and variables, escape sequences with `printf` (bold, reverse, underline, double-width lines, line-drawing characters), calling `beep`, `serial` (the count of bytes sent increases), `date`, `d`, `mmu`, `ramscan` (2MB, 8MB and 32MB of RAM), returning to the prompt after a bus error, `wo`, and the terminal demo (the vtermlib demo)
+- Real hardware (2026-11-20): startup, the ROM's startup icon, `help`, expressions and variables, error messages, escape sequences with `printf` (bold, reverse, underline, double-width lines), `wo`, `beep`, `d`, `irqs`, `mmu`, `date`, `setdate`, `pram`, `pramw`, `serial`, `port` (2026-11-29, sending and receiving at 9600 / 115200 / 230400bps on both ports), `scrbench`, returning to the prompt after an address error, the keyboard (editing, history, repeat, Shift, Caps Lock), the interrupt button, and `reboot`. Detailed results are in "Tested on real hardware" in woshell's `README.md`
+- Real hardware (2026-12-05 and 06, internal SuperDrive with 2HD and 2DD disks): the floppy commands (H and L are high and low signal levels. For the drive registers, L means "yes")
+  - `fd`: the SWIM address $50F1 6000 matched the value the ROM leaves in the low-memory variable IWM. Switching to IWM mode works, and the SWIM status byte is `0x37`. On the internal drive, register 5 was H (SuperDrive), 6 was H (double-sided) and 7 was L (drive present). With a 2HD disk inserted, 8 (disk in place) and F become L. With `fd 1` (no external drive), all 16 registers were H
+  - 2DD: register F was H. Register 9 was L when the disk's write-protect tab was set to protected. The rotation speed is the same as with 2HD
+  - `fdcmd`: command 9 (switch to MFM) changes register D from L to H, and command D (switch to GCR) changes it back to L. L in register D means GCR. Even in MFM, the speed at track 64 stays at 589rpm; the reason is not known yet
+  - `fdwatch 0,8`: changes from H to L when a disk is inserted
+  - `fdeject`: a 10µs pulse on PH3 is enough, and the disk comes out in 214 to 217ms
+  - `fdtach`: 394, 429, 472, 525 and 588rpm at tracks 0, 16, 32, 48 and 64. Even with a 2HD disk, the drive turns at the speed of each GCR zone
+  - `fdseek`: the default extra wait per step is 12ms, because 5ms was sometimes not enough. Whether it can be shorter has not been investigated
+    - This SuperDrive does not pull register 1 to L while stepping (it was not seen within 2ms). Steps sent one after another are carried out late, so if they are sent without waiting, the head reaches track 0 after the loop has ended (it went L after 224ms)
+    - With an extra wait of 5ms per step, the head could move back 40 tracks, but after `fdtach` had run the motor, 5ms was sometimes not enough
+    - With an extra 12ms, even after running the motor, the head moved out 64 tracks and returned exactly to track 0
+- MAME (2026-12-20): `adb` finds the keyboard (address 2) and mouse (address 3) (R3 shows handler $01 for both), `adbtalk` (an address that does not answer shows no reply), `adbwatch 2`, and starting and ending `mouse` (moving the mouse has not been tried in MAME yet)
+- Real hardware (2026-12-20, Apple keyboard and mouse):
+  - `adb` finds the keyboard (address 2) and mouse (address 3) (R3 shows handler $02 for both). `adbtalk`, `adbwatch 3` and `mouse` (x and y increase when moving right and down, and the button is shown) also work. The keyboard still works as before while the mouse is used
+  - `adblisten 3,3,2,0x05,0xFE` moved the mouse to address 5. After that, `adbtalk 3,3` gave no reply and `adbtalk 5,3` was answered. `adbscan` showed it at address 5 as other (a device of unknown type). `adbwatch 5` could read its movement
+  - `adblisten 5,3,2,0x03,0xFE` moved it back to address 3
+  - A Listen that sets the handler to 1 did not change the handler of this mouse
+- Real hardware (2026-12-31): `ramscan` (scans up to 128MB), `mode32` (all of 0 to 3. With `3`, 20MB of RAM is visible), starting and staying in 32-bit mode, and `reboot` (20MB of RAM). The results are in "Amount of RAM" in `hal/README.md`
+- MAME (2026-12-31): `scsi`, `scsipart`, `scsiread`. Reading 1,024 blocks from a test disk with known contents gives the right first and last values. In 32-bit mode, loading above 8MB (`$0180 0000`) also works. After pressing the interrupt button in the middle of loading, the next command works. The speed is about 213KB/s (a MAME figure, different from real hardware)
+- Real hardware (2027-01-01, 540MB SCSI disk emulator, ID 1):
+  - `scsi`: shows the name and capacity (512 bytes × 1,105,920 blocks). `scsipart` and `scsiread` with an ID that has no device print `no device` and stop
+  - `scsipart 1`: shows three partitions (`Apple_partition_map`, `Apple_Driver43`, `Apple_HFS`). The end of the last partition matches the capacity of the disk
+  - `scsiread`: block 0 starts with `45 52` (`ER`, the signature of an Apple disk), and the number of blocks written there also matches the capacity. The last block can be read too
+  - `scsiread 1,0,2048,0x4000000`: loaded 1MB in 5,169ms (198KB/s). The first 32 bytes are the same as block 0 shown on the screen. The rest of the contents has not been compared
+- MAME (2027-01-01): `mount`, `ls`, `cat`, `load`. A 999,999-byte file with a long name, read from a partitioned FAT32 disk (64MB) and an unpartitioned FAT16 disk (32MB), has the right values at the start and end. After pressing the interrupt button in the middle of loading, the next command works. An HFS disk, an ID with no device, a missing file, or an address inside the program gives an error message and stops
+- Real hardware (2027-01-01, FAT32 (64MB) test disk, ID 3):
+  - `mount 3`, `ls`, `ls "Sound files"` and `cat "readme.txt"` give the same results as in MAME. `mount` on an HFS disk (ID 1) prints `no FAT volume` and stops
+  - `load`: loading a 999,999-byte file to `$0400 0000` gives the right values at the end. It took 11,428ms (85KB/s). This disk has 512-byte clusters, so about 2,000 SCSI commands are sent
+  - On a FAT16 disk with 8KB clusters (64MB, ID 4), the same file loaded in 5,286ms (184KB/s). The values at the end are right here too
+- MAME (2027-01-01): `wav`, `wavmem`. WAV files at 8,000Hz, 22,050Hz, 44,100Hz and 48,000Hz (8, 16 and 24 bits, mono and stereo) were played and the output recorded; the pitch and length are right. A key or the interrupt button stops playback, and `beep` still works afterwards. A file that is not a WAV gives an error message and stops
+- Real hardware (2027-01-01):
+  - `wav`: with WAV files at 22,050Hz (8-bit mono, 16-bit stereo) and 44,100Hz (16-bit stereo), `underruns` is 0. The longest refill took 1,376µs, 2,456µs and 4,341µs respectively (refills happen about every 16.7ms). A 60-second WAV plays without gaps. Pressing a key during playback stops it
+  - WAV files at 8,000Hz (16-bit mono) and 48,000Hz (24-bit mono) also play
+  - `wavmem`: plays a WAV loaded into RAM with `load`
+  - `vol`, and `+` and `-` during playback: the loudness changes
+- MAME (2027-01-01): `kbd` switches between US and JIS, and all JIS symbols come out correctly (also typed by hand on a PC with a Japanese keyboard, with `-ctrlr jis`). `kbdtest`, and a build with `make KEYBOARD=jis`. The list from `help` fits on one screen, and `help fdcmd` and others show their descriptions. Tab completes the names of commands, variables and functions
+- Not tested yet: `kbd`, `kbdtest`, the new `help` and Tab completion on real hardware, an Apple JIS keyboard, the left and right channels of a stereo WAV on real hardware, FAT disks written by Windows or Linux, recovery from SCSI errors on real hardware, speeds other than 9600 / 115200 / 230400bps, recovery from a bus error on real hardware, serial communication in MAME (with a terminal connected), and why the rotation speed stays the same as in GCR even in MFM

@@ -2,7 +2,7 @@
  * @file help.c
  * @brief コマンドの一覧と説明 (cmd_help)
  *
- * コマンドを足したら、ここの help_items にも足す (決まりは src/README.md の「コマンドを足すとき」)。
+ * コマンドを足したら、ここの help_items にも足す (決まりは src/README.ja.md の「コマンドを足すとき」)。
  * 足し忘れは、make のときに tools/common/checkhelp.py が見つける。
  */
 #include "cmds.h"

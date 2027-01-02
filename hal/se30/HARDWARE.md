@@ -1,553 +1,555 @@
-# SE/30 のハードウェアの値と出典
+# SE/30 hardware facts and their sources
 
-`hal/se30` のコードが使っている SE/30 のハードウェアの値（アドレス、ビット、クロック、手順）を、出典と一緒にまとめたものです。コードのコメントには、ここに書いた内容を短くして書いています。
+English | [日本語](HARDWARE.ja.md)
 
-## 出典
+This document collects the facts about the SE/30 hardware that the code in `hal/se30` relies on (addresses, bits, clocks, procedures), together with their sources. Comments in the code are short versions of what is written here.
 
-| 記号 | 出典 |
+## Sources
+
+| Mark | Source |
 |---|---|
-| **G** | Apple, *Guide to the Macintosh Family Hardware*, 2nd ed.（1990）。図、表、章、ページの番号で示します |
-| **IM** | Apple, *Inside Macintosh*（ローメモリ変数のアドレス、ブートブロック、ドライバー） |
-| **S** | SE/30 の回路図（[CayMac-Team/Schematics](https://github.com/CayMac-Team/Schematics) の「Macintosh SE_30 Schematic Redrawn with Matrix」）。ページは PDF のページの番号です。UI8、UE10 のような記号は、回路図での部品の番号です |
-| **P** | SE/30 の PAL の JEDEC ファイルを、論理式に戻したもの。PAL は、ビデオやクロックの信号を作る、プログラムできる論理回路の IC です。JEDEC ファイルは、PAL に書き込む中身です（[TheRealBolle/SE30](https://github.com/TheRealBolle/SE30) の `PALs/`） |
-| **H** | 実機（SE/30）で確かめた。日付は確かめた日です |
-| **D** | ほかの資料。使う所で、資料の名前も書きます（Apple の *SWIM Chip User's Reference*、Motorola の *MC68030 User's Manual*、NetBSD/mac68k と Linux のドライバーなど） |
+| **G** | Apple, *Guide to the Macintosh Family Hardware*, 2nd ed. (1990). Cited by figure, table, chapter and page number |
+| **IM** | Apple, *Inside Macintosh* (addresses of low-memory variables, boot blocks, drivers) |
+| **S** | SE/30 schematics ("Macintosh SE_30 Schematic Redrawn with Matrix" in [CayMac-Team/Schematics](https://github.com/CayMac-Team/Schematics)). Page numbers are those of the PDF. Names such as UI8 and UE10 are the part numbers in the schematics |
+| **P** | The JEDEC files of the SE/30's PALs, converted back to logic equations. PALs are programmable logic chips that generate video and clock signals, and JEDEC files are what is programmed into them (`PALs/` in [TheRealBolle/SE30](https://github.com/TheRealBolle/SE30)) |
+| **H** | Confirmed on real hardware (an SE/30). The date is when it was confirmed |
+| **D** | Other documents, named where they are used (Apple's *SWIM Chip User's Reference*, Motorola's *MC68030 User's Manual*, NetBSD/mac68k and Linux drivers, and so on) |
 
-MAME のソースは出典にしていません（MAME での動きが実機と違うところは、最後の節にまとめています）。
+MAME's source code is not used as a source (the last section lists where MAME behaves differently from real hardware).
 
-`SND*` のように名前の最後に `*` が付く信号は、0 V のときに有効になります（負論理）。
+Signals whose names end in `*`, such as `SND*`, are active at 0 V (active low).
 
-## アドレス
+## Addresses
 
-### I/O の空間（G 図 3-6、p.133）
+### I/O space (G figure 3-6, p.133)
 
-| アドレス | 回路 | woshell での扱い |
+| Address | Device | How woshell uses it |
 |---|---|---|
-| $5000 0000 | VIA1 | ローメモリ変数 VIA から取る |
+| $5000 0000 | VIA1 | Taken from the low-memory variable VIA |
 | $5000 2000 | VIA2 | VIA1 + $2000 |
-| $5000 4000 | SCC | ローメモリ変数 SCCRd から取る |
-| $5000 6000 | SCSI（ハンドシェイク） | 使わない |
+| $5000 4000 | SCC | Taken from the low-memory variable SCCRd |
+| $5000 6000 | SCSI (handshake) | Not used |
 | $5001 0000 | SCSI | VIA1 + $10000 |
-| $5001 2000 | SCSI（疑似 DMA） | 使わない |
-| $5001 4000 | Sound（ASC） | VIA1 + $14000 |
-| $5001 6000 | SWIM | ローメモリ変数 IWM から取る（0 なら $50F1 6000） |
-| $5002 0000-$50FF FFFF | 将来用。今は、この範囲に、$5000 0000-$5001 FFFF の回路が繰り返して見える | 使わない |
+| $5001 2000 | SCSI (pseudo-DMA) | Not used |
+| $5001 4000 | Sound (ASC) | VIA1 + $14000 |
+| $5001 6000 | SWIM | Taken from the low-memory variable IWM ($50F1 6000 if it is 0) |
+| $5002 0000-$50FF FFFF | Reserved for the future. At present, the devices of $5000 0000-$5001 FFFF appear repeatedly in this range | Not used |
 
-ROM がローメモリ変数に入れるアドレスは、$50F0 0000 から始まる範囲のものです（実機で VIA = $50F0 0000）。$50F0 0000 は、表の最後にある範囲（$5002 0000-$50FF FFFF）の中にあり、そこには同じ回路が繰り返して見えます。woshell は VIA1 のアドレスをローメモリ変数から取り、ASC のアドレスはそこにオフセットを足して決めているので、どちらの範囲でも同じ回路を指します。
+The addresses that the ROM stores in the low-memory variables are in the range starting at $50F0 0000 (VIA = $50F0 0000 on real hardware). $50F0 0000 is inside the last range of the table ($5002 0000-$50FF FFFF), where the same devices appear repeatedly. woshell takes the address of VIA1 from the low-memory variable and adds an offset to it to get the address of the ASC, so it reaches the same devices whichever range is used.
 
-どの回路を選ぶかは、GLUE というチップ（S p.3 の UI8）がアドレスから決めています。GLUE は、回路ごとのチップセレクト（その回路を選ぶ信号。VIA1CS*、VIA2CS*、SND* など）を出します。
+Which device is selected is decided from the address by a chip called the GLUE (UI8 on S p.3). The GLUE outputs a chip select for each device (the signal that selects it: VIA1CS*, VIA2CS*, SND* and so on).
 
-### そのほかのアドレス
+### Other addresses
 
-| アドレス | 内容 | 出典 |
+| Address | Contents | Source |
 |---|---|---|
-| ROMBase（$4080 0000） | ROM の先頭。先頭 + 4 の位置に、リセットのあとに最初に実行するアドレスが入っている（`platform_reboot`） | G 表 3-10、IM、H（2026-11-13 `reboot`） |
-| ScrnBase | 画面のフレームバッファ。ビデオの RAM は $FE00 0000-$FEFF FFFF（スロット $E。内蔵ビデオに割り当てられたスロットの番号） | G 図 3-6 と 12 章、IM |
-| ROM の $1948 / $19C8 | 起動のアイコンの絵とマスク（チェックサムが $9722 1136 の ROM だけ。`romicon.c`） | ROM の中身と起動の画面を比べて見つけた（2026-11-19） |
+| ROMBase ($4080 0000) | Start of the ROM. The address executed first after a reset is stored at start + 4 (`platform_reboot`) | G table 3-10, IM, H (2026-11-13 `reboot`) |
+| ScrnBase | Screen frame buffer. Video RAM is at $FE00 0000-$FEFF FFFF (slot $E, the slot number assigned to the built-in video) | G figure 3-6 and chapter 12, IM |
+| $1948 / $19C8 in the ROM | Picture and mask of the startup icon (only in the ROM with checksum $9722 1136. `romicon.c`) | Found by comparing the ROM contents with the startup screen (2026-11-19) |
 
-### ローメモリ変数
+### Low-memory variables
 
-ROM が RAM の先頭近く（ローメモリ）に置く値です。G の付録 B の表 B-1 には名前しかないので、アドレスは IM によります。
+These are values that the ROM places near the start of RAM (low memory). Table B-1 in appendix B of G gives only the names, so the addresses come from IM.
 
-| アドレス | 名前 | 内容 | 使う場所 |
+| Address | Name | Contents | Used in |
 |---|---|---|---|
-| $106 | ScreenRow | 画面の 1 行のバイト数（16 ビット） | `video.c` |
-| $108 | MemTop | ROM が見つけた物理 RAM の終わり | `platform.c` |
-| $10C | BufPtr | 使える RAM の終わり（8MB の窓に収めたもの。hal/README の「RAM の量」） | |
-| $1D4 | VIA | VIA1 のアドレス | `via.c` |
-| $1D8 | SCCRd | SCC のアドレス（SE/30 では書く側も同じ） | `serial.c` |
-| $1E0 | IWM | SWIM のアドレス | `floppy.c` |
-| $210 | BootDrive | 起動ドライブの番号（16 ビット） | `boot.S` |
-| $2AE | ROMBase | ROM の先頭 | `romicon.c` |
-| $824 | ScrnBase | 画面のフレームバッファの先頭 | `video.c`、`boot.S` |
-| $CB2 | MMU32bit | 今のアドレスのモード（8 ビット。0 = 24 ビット） | `addr32.c` |
-| $DBC | - | 24 ビットと 32 ビットを切り替えるルーチンのアドレス（ROM の中） | `addr32.c` |
+| $106 | ScreenRow | Bytes per screen row (16 bits) | `video.c` |
+| $108 | MemTop | End of the physical RAM found by the ROM | `platform.c` |
+| $10C | BufPtr | End of usable RAM (limited to the 8MB window. "Amount of RAM" in hal/README) | |
+| $1D4 | VIA | Address of VIA1 | `via.c` |
+| $1D8 | SCCRd | Address of the SCC (on the SE/30, the same address is used for writing) | `serial.c` |
+| $1E0 | IWM | Address of the SWIM | `floppy.c` |
+| $210 | BootDrive | Number of the boot drive (16 bits) | `boot.S` |
+| $2AE | ROMBase | Start of the ROM | `romicon.c` |
+| $824 | ScrnBase | Start of the screen frame buffer | `video.c`, `boot.S` |
+| $CB2 | MMU32bit | Current addressing mode (8 bits. 0 = 24-bit) | `addr32.c` |
+| $DBC | - | Address of the routine that switches between 24-bit and 32-bit mode (in the ROM) | `addr32.c` |
 
-## 24 ビットと 32 ビットのモード
+## 24-bit and 32-bit modes
 
-ROM の動きを調べた結果です（2026-12-26、チェックサムが $9722 1136 の ROM）。32 ビットへの切り替えは、`mode32` を使って、MAME（2026-12-27）と実機（2026-12-31）で確かめました。
+These facts come from studying what the ROM does (2026-12-26, the ROM with checksum $9722 1136). Switching to 32-bit mode was confirmed with `mode32` in MAME (2026-12-27) and on real hardware (2026-12-31).
 
-| | 24 ビット | 32 ビット |
+| | 24-bit | 32-bit |
 |---|---|---|
-| 変換テーブル（CRP） | $4080 0050 | $4083 F5A0 |
+| Translation table (CRP) | $4080 0050 | $4083 F5A0 |
 | TC | $80F8 4500 | $80F0 4D00 |
-| 論理アドレス | 上位 8 ビットを無視する | 物理アドレスと同じ |
+| Logical address | The top 8 bits are ignored | Same as the physical address |
 
-- 切り替えるには、d0 に 1（32 ビット）か 0（24 ビット）を入れて、$DBC に入っているアドレスのルーチンを呼びます。d0 に前のモードが返り、d1 と a0 は壊れます。
-- 画面の `ScrnBase` は $FEE0 8040 で、24 ビットでは物理 $FE00 8040 になります。32 ビットでは $FEE0 8040 をそのまま使うことになります。MAME でも実機でも、どちらのアドレスでも同じ画面が見えました。
-- RAM のバンク B が見え始めるアドレスは、VIA2 の PA7-6 で決まります（00 = 1MB、01 = 4MB、10 = 16MB、11 = 64MB）。ROM は起動のときに、バンク A の大きさに合わせてここを決めます。RAM が 20MB の実機では、起動したあとの値は 01 でした。11 にすると、$0000 0000 から 4MB、$0400 0000 から 16MB の RAM が見えました。
+- To switch, put 1 (32-bit) or 0 (24-bit) in d0 and call the routine whose address is stored at $DBC. The previous mode is returned in d0, and d1 and a0 are destroyed.
+- `ScrnBase` for the screen is $FEE0 8040, which becomes physical $FE00 8040 in 24-bit mode. In 32-bit mode, $FEE0 8040 is used as it is. Both in MAME and on real hardware, the same screen was visible at either address.
+- The address where RAM bank B begins is set by PA7-6 of VIA2 (00 = 1MB, 01 = 4MB, 10 = 16MB, 11 = 64MB). At startup, the ROM sets it according to the size of bank A. On the test machine with 20MB of RAM, the value after startup was 01. With 11, 4MB of RAM from $0000 0000 and 16MB from $0400 0000 were visible.
 
-## VIA（6522）
+## VIA (6522)
 
-VIA は、ポート、タイマー、シフトレジスター、割り込みのフラグと許可を持つ、汎用の入出力のチップです。SE/30 には VIA1 と VIA2 の 2 つがあります。
+The VIA is a general-purpose I/O chip with ports, timers, a shift register, and interrupt flags and enables. The SE/30 has two, VIA1 and VIA2.
 
-- レジスターは $200 おきに並びます。レジスターを選ぶ線 RS0-RS3 が、アドレス線 A9-A12 につながっているためです（S p.4）
-- データ線は D24-D31（32 ビットのうち上位の 8 ビット）です
-- G 表 4-1 には、レジスターの名前しかありません
-- クロックは 783.36kHz（1 カウント約 1.277µs）です。GLUE が作る E クロックで、15.6672MHz ÷ 20 です（G 3・4 章、S p.4 の PH0 = E）
+- The registers are $200 apart, because the register select lines RS0-RS3 are connected to address lines A9-A12 (S p.4)
+- The data lines are D24-D31 (the top 8 of the 32 bits)
+- G table 4-1 gives only the names of the registers
+- The clock is 783.36kHz (about 1.277µs per count). This is the E clock generated by the GLUE, 15.6672MHz ÷ 20 (G chapters 3 and 4, PH0 = E on S p.4)
 
-### レジスター
+### Registers
 
-| オフセット | 名前 | 内容 |
+| Offset | Name | Contents |
 |---|---|---|
-| +$0000 | ORB | ポート B |
-| +$0200 | ORA | ポート A（ハンドシェイクあり） |
-| +$0400 | DDRB | ポート B の向き（1 = 出力） |
-| +$0600 | DDRA | ポート A の向き（1 = 出力） |
-| +$0800 | T1C-L | タイマー 1 のカウンターの下位 |
-| +$0A00 | T1C-H | タイマー 1 のカウンターの上位 |
-| +$0C00 | T1L-L | タイマー 1 のラッチの下位 |
-| +$0E00 | T1L-H | タイマー 1 のラッチの上位 |
-| +$1000 | T2C-L | タイマー 2 のカウンターの下位 |
-| +$1200 | T2C-H | タイマー 2 のカウンターの上位 |
-| +$1400 | SR | シフトレジスター |
-| +$1600 | ACR | タイマーとシフトレジスターの動き方 |
-| +$1800 | PCR | CA1、CA2、CB1、CB2 の割り込みが入る向き（立ち下がり／立ち上がり）と動き方 |
-| +$1A00 | IFR | 割り込みのフラグ |
-| +$1C00 | IER | 割り込みの許可 |
-| +$1E00 | ORA | ポート A（ハンドシェイクなし） |
+| +$0000 | ORB | Port B |
+| +$0200 | ORA | Port A (with handshake) |
+| +$0400 | DDRB | Direction of port B (1 = output) |
+| +$0600 | DDRA | Direction of port A (1 = output) |
+| +$0800 | T1C-L | Timer 1 counter, low |
+| +$0A00 | T1C-H | Timer 1 counter, high |
+| +$0C00 | T1L-L | Timer 1 latch, low |
+| +$0E00 | T1L-H | Timer 1 latch, high |
+| +$1000 | T2C-L | Timer 2 counter, low |
+| +$1200 | T2C-H | Timer 2 counter, high |
+| +$1400 | SR | Shift register |
+| +$1600 | ACR | Operation of the timers and the shift register |
+| +$1800 | PCR | Interrupt edge (falling / rising) and operation of CA1, CA2, CB1 and CB2 |
+| +$1A00 | IFR | Interrupt flags |
+| +$1C00 | IER | Interrupt enables |
+| +$1E00 | ORA | Port A (without handshake) |
 
-- オフセットは、VIA1（$5000 0000）か VIA2（$5000 2000）の先頭が基準です。名前は G 表 4-1 によります（`via.h`）
-- ORA が 2 か所にあるのは誤りではありません。6522 では、同じポート A を、ハンドシェイクのある所（+$0200）とない所（+$1E00）の 2 つから読み書きできます
+- Offsets are from the start of VIA1 ($5000 0000) or VIA2 ($5000 2000). The names are those of G table 4-1 (`via.h`)
+- It is not a mistake that ORA appears twice. On the 6522, the same port A can be read and written at two places, with handshake (+$0200) and without (+$1E00)
 
-### VIA1 のポート
+### VIA1 ports
 
-| ビット | ポート A | ポート B |
+| Bit | Port A | Port B |
 |---|---|---|
-| 7 | vSCCWrReq（入力。SCC の Wait/Request） | vSndEnb（G では「ソフトウェアの互換のため」の音の許可） |
-| 6 | vPage2：画面のバッファの切り替え | vSyncEnA：1 にすると、内蔵ビデオの割り込みの要求を消す（回路図では VSYNCEN*） |
-| 5 | vHeadSel：フロッピーの SEL | vFDesk2：ADB の状態 ST1 |
-| 4 | vOverlay：起動とリセットのときだけ使う。1 にすると、GLUE が ROM のオーバーレイのアドレスの配置になり、その間は RAM を使えない | vFDesk1：ADB の状態 ST0 |
-| 3 | vSync：0 のとき、SCC の両方のチャンネルの RTxC（SCC のクロックの入力）に 3.672MHz が入る | vFDBInt：ADB の割り込み（0 = 処理待ちの通信がある。入力） |
-| 2 | （G で予約） | RTC の選択（0 にして通信を始める） |
-| 1 | （G で予約） | RTC のクロック |
-| 0 | （G で予約） | RTC のデータ |
+| 7 | vSCCWrReq (input. Wait/Request of the SCC) | vSndEnb (sound enable, "for software compatibility" according to G) |
+| 6 | vPage2: switches the screen buffer | vSyncEnA: 1 clears the interrupt request of the built-in video (VSYNCEN* in the schematics) |
+| 5 | vHeadSel: SEL for the floppy | vFDesk2: ADB state ST1 |
+| 4 | vOverlay: used only at startup and reset. When 1, the GLUE uses the address map with the ROM overlay, and RAM cannot be used | vFDesk1: ADB state ST0 |
+| 3 | vSync: when 0, 3.672MHz is fed to RTxC (a clock input of the SCC) of both SCC channels | vFDBInt: ADB interrupt (0 = there is communication to handle. Input) |
+| 2 | (reserved in G) | RTC select (set to 0 to start a transaction) |
+| 1 | (reserved in G) | RTC clock |
+| 0 | (reserved in G) | RTC data |
 
-出典：G 表 4-5（ポート A）、表 4-14（ポート B）、S p.4。
+Sources: G table 4-5 (port A), table 4-14 (port B), S p.4.
 
-### VIA2 のポート A
+### VIA2 port A
 
-| ビット | 内容 |
+| Bit | Contents |
 |---|---|
-| 7-6 | RAMSIZ（RAM の大きさを示すビット） |
-| 5-0 | スロット 6〜1 の割り込みの線（IRQ*(6)-IRQ*(1)） |
+| 7-6 | RAMSIZ (bits that indicate the RAM size) |
+| 5-0 | Interrupt lines of slots 6 to 1 (IRQ*(6)-IRQ*(1)) |
 
-出典：S p.4。
+Source: S p.4.
 
-### 割り込みのフラグと許可（IFR、IER）
+### Interrupt flags and enables (IFR, IER)
 
-| ビット | 内容 | VIA1（レベル 1） | VIA2（レベル 2） |
+| Bit | Contents | VIA1 (level 1) | VIA2 (level 2) |
 |---|---|---|---|
-| 7 | IFR：ほかのどれかが立っている。IER：下の注 | （共通） | （共通） |
-| 6 | タイマー 1 | （woshell では使わない） | （woshell では使わない） |
-| 5 | タイマー 2 | （woshell では使わない） | （woshell では使わない） |
-| 4 | CB1 | ADB のクロック | ASC（SNDINT*） |
-| 3 | CB2 | ADB のデータ | SCSI IRQ |
-| 2 | SR | ADB のシフトレジスター | |
-| 1 | CA1 | 60.15Hz の VBL（垂直帰線の合図。回路図では VBLK*。ただし画面とは同期しない） | スロットの割り込み（内蔵ビデオはスロット $E。SLOTIRQ*） |
-| 0 | CA2 | RTC の 1 秒 | SCSI DRQ |
+| 7 | IFR: one of the others is set. IER: see the note below | (common) | (common) |
+| 6 | Timer 1 | (not used by woshell) | (not used by woshell) |
+| 5 | Timer 2 | (not used by woshell) | (not used by woshell) |
+| 4 | CB1 | ADB clock | ASC (SNDINT*) |
+| 3 | CB2 | ADB data | SCSI IRQ |
+| 2 | SR | ADB shift register | |
+| 1 | CA1 | 60.15Hz VBL (vertical blanking signal, VBLK* in the schematics. Not synchronized with the screen, however) | Slot interrupt (the built-in video is slot $E. SLOTIRQ*) |
+| 0 | CA2 | RTC 1-second signal | SCSI DRQ |
 
-- IFR のビットは、1 を書くと消えます
-- IER に書く値のビット 7 が 1 なら、同じ値で 1 になっているビットを許可します。ビット 7 が 0 なら、同じ値で 1 になっているビットの許可をやめます
-- woshell が使うのは、VIA1 の SR（ADB）と、VIA2 の CA1（内蔵ビデオの垂直同期）です。ASC の割り込み（VIA2 の CB1）は許可せず、垂直同期の割り込みのたびに音を補充します。タイマーは割り込みを使わずに読むだけです
+- Writing 1 to a bit of IFR clears it
+- If bit 7 of a value written to IER is 1, the bits that are 1 in that value are enabled. If bit 7 is 0, the bits that are 1 in that value are disabled
+- woshell uses SR of VIA1 (ADB) and CA1 of VIA2 (vertical sync of the built-in video). The ASC interrupt (CB1 of VIA2) is not enabled; sound is refilled at each vertical sync interrupt instead. The timer is only read, without interrupts
 
-出典：S p.4、G 表 4-25（VIA1 の IFR）、表 4-20 と 4-27（VIA2 の PCR と IFR）、G 12 章 p.400（VBL）。
+Sources: S p.4, G table 4-25 (IFR of VIA1), tables 4-20 and 4-27 (PCR and IFR of VIA2), G chapter 12 p.400 (VBL).
 
-## 割り込みのレベル
+## Interrupt levels
 
-| レベル | 回路 |
+| Level | Device |
 |---|---|
-| 7 | 割り込みボタン（NMI。マスクできない割り込み） |
-| 6、5 | なし |
+| 7 | Interrupt button (NMI, an interrupt that cannot be masked) |
+| 6, 5 | None |
 | 4 | SCC |
-| 3 | なし |
+| 3 | None |
 | 2 | VIA2 |
 | 1 | VIA1 |
 
-出典：G 表 3-5。割り込みボタンを押している間は、NMI が入り続けます（約 13µs に 1 回。H 2026-11）。
+Source: G table 3-5. NMIs keep arriving while the interrupt button is held (about one every 13µs. H 2026-11).
 
-## 垂直同期
+## Vertical sync
 
-SE/30 には、「垂直同期」の割り込みが 2 つあります。
+The SE/30 has two "vertical sync" interrupts.
 
-| | VIA1 CA1 | VIA2 CA1（スロット $E） |
+| | VIA1 CA1 | VIA2 CA1 (slot $E) |
 |---|---|---|
-| 割り込みを作る回路 | 60.15Hz のクロック | 内蔵ビデオ（PAL UI6 が VSYNC* から作る） |
-| 画面との同期 | しない（G 12 章 p.400） | する |
-| 周波数 | 60.15Hz | 59.83Hz |
-| woshell | 使わない | 使う（`irq.c`） |
+| Generated by | The 60.15Hz clock | The built-in video (PAL UI6 makes it from VSYNC*) |
+| Synchronized with the screen | No (G chapter 12 p.400) | Yes |
+| Frequency | 60.15Hz | 59.83Hz |
+| woshell | Not used | Used (`irq.c`) |
 
-- 内蔵ビデオの割り込みは、PAL UI6 の IRQ*(6) から GLUE を通って、VIA2 CA1 に入ります（S、P）
-- UI6 は、VSYNC* が下がると割り込みの要求を出して、そのまま保ちます。ソフトウェアが VIA1 PB6 を 1 にすると、UI6 は要求を消します（P、G 表 4-14）
-- VIA2 CA1 には、CA1 の入力が下がるときにだけ割り込みが入ります。要求を消し忘れると、入力が下がったままになり、二度と入りません。ROM が動いていたときの要求が残っているので、許可する前に一度消します（H）
-- 1 行は 704 ドット（表示 512 + 水平の帰線期間 192。帰線期間は、表示しない期間）、ドットのクロックは 15.6672MHz です（G 12 章 p.400）。1 フレームは 372 行で（P の UI6、UG6）、15.6672MHz ÷（704 × 372）= 59.83Hz です（H）
+- The interrupt of the built-in video goes from IRQ*(6) of PAL UI6 through the GLUE to VIA2 CA1 (S, P)
+- When VSYNC* falls, UI6 raises an interrupt request and holds it. When software sets VIA1 PB6 to 1, UI6 clears the request (P, G table 4-14)
+- VIA2 CA1 interrupts only when its input falls. If you forget to clear the request, the input stays low and the interrupt never arrives again. A request from when the ROM was running is still pending, so it is cleared once before the interrupt is enabled (H)
+- One line is 704 dots (512 displayed + 192 of horizontal blanking, during which nothing is displayed), and the dot clock is 15.6672MHz (G chapter 12 p.400). One frame is 372 lines (UI6 and UG6 in P), so 15.6672MHz ÷ (704 × 372) = 59.83Hz (H)
 
-## SCC（Z85C30、`serial.c`）
+## SCC (Z85C30, `serial.c`)
 
-SCC は、2 つのチャンネルを持つシリアルのチップです。
+The SCC is a serial chip with two channels.
 
-| オフセット | 内容 | G 表 10-2 の名前 |
+| Offset | Contents | Name in G table 10-2 |
 |---|---|---|
-| +0 | チャンネル B の制御 | bCtl |
-| +2 | チャンネル A の制御 | aCtl |
-| +4 | チャンネル B のデータ | bData |
-| +6 | チャンネル A のデータ | aData |
+| +0 | Channel B control | bCtl |
+| +2 | Channel A control | aCtl |
+| +4 | Channel B data | bData |
+| +6 | Channel A data | aData |
 
-- オフセットは、ローメモリ変数 SCCRd の値が基準です（IM。G 表 10-2 には名前だけがあります）
-- チャンネル A がモデムポート、チャンネル B がプリンターポートです（G 10 章 p.358）
-- RTxC 端子には、VIA1 PA3 が 0 のとき、3.672MHz のクロックが入ります（G 表 4-5 と 10 章）
-- 続けて読み書きするときは、読み書きの間を約 2.2µs 空けます（G 10 章）
-- 両方のポートで、9600、115200、230400bps の送受信を確かめました（H 2026-11-29）
-- 57600bps 以下は、SCC の中のボーレート発生器（クロックを分周して通信の速さを作る回路）を使います。115200bps と 230400bps は、ボーレート発生器を使わず、RTxC をそのまま使います。115200bps は RTxC ÷ 32（114,750bps。115200 との差は約 0.4%）、230400bps は RTxC ÷ 16 です
+- Offsets are from the value of the low-memory variable SCCRd (IM. G table 10-2 gives only the names)
+- Channel A is the modem port and channel B the printer port (G chapter 10 p.358)
+- The RTxC pin receives a 3.672MHz clock when VIA1 PA3 is 0 (G table 4-5 and chapter 10)
+- Consecutive accesses are spaced about 2.2µs apart (G chapter 10)
+- Sending and receiving at 9600, 115200 and 230400bps was confirmed on both ports (H 2026-11-29)
+- 57600bps and below use the baud rate generator in the SCC (a circuit that divides the clock to produce the communication speed). 115200bps and 230400bps use RTxC directly instead: RTxC ÷ 32 for 115200bps (114,750bps, about 0.4% off 115200) and RTxC ÷ 16 for 230400bps
 
-## ASC（Apple Sound Chip、`asc.c`）
+## ASC (Apple Sound Chip, `asc.c`)
 
-ここには、レジスターの意味と、調べてわかった動きを書きます。音を鳴らす手順とコードの例は、[ASC.md](ASC.md) にあります。
+This section describes the registers and the behavior found by experiment. Steps and sample code for playing sound are in [ASC.md](ASC.md).
 
-### 資料にあること
+### What the documentation says
 
-G に書かれているのは、次のことまでです。
+G goes no further than this:
 
-- アドレスは VIA1 + $14000 です（G 図 3-6 の Sound。実機では $50F1 4000。上の「I/O の空間」）
-- RAM は 2KB（2,048 バイト）です。G では「1KB × 2、または 512 バイト × 4」と書かれています。FIFO のモードでは 1KB ずつの FIFO A と B、ウェーブテーブルのモードでは 512 バイトずつの 4 つの波形の表として使います（下の「用語」）
-- サンプルの速さは、G では 22.255kHz または 44.1kHz です
-- 音量は 0-7 です（`$806`）
-- 割り込みは VIA2 に入ります（G 13 章、表 4-20）
-- SE/30 の内蔵スピーカーには、左右を混ぜて出します（G 13 章）
+- The address is VIA1 + $14000 (Sound in G figure 3-6. $50F1 4000 on real hardware. "I/O space" above)
+- There is 2KB (2,048 bytes) of RAM. G describes it as "1KB × 2, or 512 bytes × 4". In FIFO mode it serves as FIFOs A and B of 1KB each, and in wavetable mode as four waveform tables of 512 bytes each ("Terms" below)
+- The sample rate is 22.255kHz or 44.1kHz according to G
+- The volume is 0-7 (`$806`)
+- Its interrupt goes to VIA2 (G chapter 13, table 4-20)
+- The SE/30's internal speaker plays a mix of left and right (G chapter 13)
 
-回路図（S p.7）では、ASC（部品の番号は UE10）は次のようにつながっています。ここから、アドレスの範囲とクロックの入力の数がわかります。
+In the schematics (S p.7), the ASC (part number UE10) is connected as follows. This tells us its address range and how many clock inputs it has.
 
-- ASC を選ぶ信号（チップセレクト）は、GLUE の SND* です
-- アドレス線は A0-A11 がつながっています。そのため、ASC は 4KB（4,096 バイト）の範囲のアドレスを区別できます
-- クロックの入力は 2 つだけです。C16M 端子に 15.6672MHz、XTAL 端子に水晶 Y3 の 16.9344MHz が入ります。ほかの端子（ATEST、ANALOGA、ANALOGB、REFA、REFB）は、どこにもつながっていません。下の `$807` = 1 の話は、このことによります
-- 音の信号と、音量を決める信号 SV0-SV2（ASC の端子。`$806` のビット 7-5 の値が出る）は、音の出力の IC（部品の番号は UB10、UB11。SONY SND）に入り、そこからスピーカーとライン出力に出ます
+- The signal that selects the ASC (chip select) is SND* from the GLUE
+- Address lines A0-A11 are connected, so the ASC can distinguish addresses in a range of 4KB (4,096 bytes)
+- There are only two clock inputs: 15.6672MHz on the C16M pin, and 16.9344MHz from crystal Y3 on the XTAL pin. The other pins (ATEST, ANALOGA, ANALOGB, REFA, REFB) are not connected to anything. This is the basis for what is said about `$807` = 1 below
+- The sound signals and the volume signals SV0-SV2 (ASC pins that output bits 7-5 of `$806`) go to the sound output chips (part numbers UB10 and UB11, SONY SND), which drive the speaker and the line output
 
-### 用語
+### Terms
 
-- **サンプル**：8 ビットの符号なしの値です。中心の値は $80 で、出力が $80 のとき、音は振れていません。「振幅 ±100」のように書くときは、サンプルの値で $80 から上下にいくつ振れるかを表します
-- **FIFO のモード**（`$801` = 1）：CPU が書いたサンプルを、ASC が順にためておき（FIFO A と B）、決まった速さで 1 つずつ出します。モノラルでは FIFO A だけを、ステレオでは A を右、B を左に使います
-- **ウェーブテーブルのモード**（`$801` = 2）：4 つのボイス（同時に鳴らせる音の 1 つずつ）が、それぞれ RAM の中の波形の表（512 バイト）を繰り返し読んで出します。ボイスごとの位相が表の位置を指し、位相は 1 サンプルごとに増分だけ進みます。増分は位相に足す値で、大きいほど音が高くなります
-- **EASC**：あとの機種に載った ASC の改良版です。レジスターの文書が残っていますが、SE/30 の ASC とは違う所があります
+- **Sample**: an 8-bit unsigned value. The center value is $80, and when the output is $80 there is no swing. "Amplitude ±100" means how far the sample value swings above and below $80
+- **FIFO mode** (`$801` = 1): the ASC queues the samples written by the CPU (in FIFOs A and B) and outputs them one at a time at a fixed rate. Mono uses only FIFO A; stereo uses A for the right and B for the left
+- **Wavetable mode** (`$801` = 2): four voices (each one of the sounds that can play at the same time) repeatedly read and output their own waveform tables (512 bytes) in RAM. Each voice has a phase that points into the table and advances by an increment at every sample. The increment is the value added to the phase; the larger it is, the higher the pitch
+- **EASC**: an improved version of the ASC used in later machines. Documentation of its registers survives, but it differs from the SE/30's ASC in places
 
-### レジスター
+### Registers
 
-レジスターの使い方は G になく、すべて実機で調べました（H 2026-12-07〜2026-12-20）。調べたのは、ASC を調べるテストのプログラム（ascprobe）と、ウェーブテーブルで 4 ボイスを鳴らすプログラム（ascwave）です。根拠は、シリアルの記録、ライン出力（背面の音の出力端子）をパソコンで録音したもの、ヘッドフォンで聞いた結果、画面の写真です。
+G does not explain how to use the registers; everything here was found on real hardware (H 2026-12-07 to 2026-12-20), with a program for testing the ASC (ascprobe) and a program that plays four voices with wavetables (ascwave). The evidence consists of serial logs, recordings of the line output (the sound output jack on the back) made on a PC, listening through headphones, and photos of the screen.
 
-ビットの表の「読み書き」の欄の記号は、次のとおりです。
+The marks in the "R/W" column of the bit tables mean:
 
-| 記号 | 意味 |
+| Mark | Meaning |
 |---|---|
-| R/W | 書いた値を、そのまま読み戻せる |
-| R | 読むだけ。書いても変わらない |
-| R0 | そのアドレスを読むと、すべてのビットが 0 に戻る |
-| 変 | 書かなくても、ASC が値を変える（どう変わるかは「内容」の欄） |
-| × | 書いてはいけない（CPU の読み書きが壊れる） |
-| — | 未使用。書いても値は残らない |
+| R/W | The value written can be read back as it is |
+| R | Read-only. Writing does not change it |
+| R0 | Reading this address resets all its bits to 0 |
+| C | The ASC changes the value even without a write (the "Contents" column says how) |
+| × | Must not be written (it breaks the CPU's memory access) |
+| — | Unused. A written value is not kept |
 
-ビットの範囲は、表の中では大きい方から（7-5）、文の中では小さい方から（ビット 0-3）書きます。
+Bit ranges are written from the high end in tables (7-5) and from the low end in the text (bits 0-3).
 
-| アドレス | 名前 | 起動後の値 | 内容 |
+| Address | Name | After startup | Contents |
 |---|---|---|---|
-| $000-$3FF | FIFO A／RAM | | 書くと FIFO A の末尾に足される。ウェーブテーブルではボイス 0、1 の表 |
-| $400-$7FF | FIFO B／RAM | | 書くと FIFO B の末尾に足される。ウェーブテーブルではボイス 2、3 の表 |
-| $800 | バージョン | $00 | 読むと $00（EASC では $B0） |
-| $801 | モード | $00 | 0 = 一時停止、1 = FIFO、2 = ウェーブテーブル |
-| $802 | 出力 | $80 | モノラル／ステレオ、消音。ビット 7 と 4-2 は働きがわからない |
-| $803 | FIFO の消去 | | FIFO を空にする |
-| $804 | 状態 | | FIFO が 512 を下回った、満杯になった。読むと 0 に戻る |
-| $805 | ボイスのフラグ | $00 | ボイスごとの一周のフラグ、出力の停止と割り込み |
-| $806 | 音量 | $60（音量 3） | スピーカーとライン出力の音量 |
-| $807 | サンプルの速さ | | 0、2、3 で 22,254.5Hz、22,050Hz、44,100Hz。1 はクロックが止まる |
-| $809 | 内部の値 | | ASC が扱っている値が一瞬だけ見える |
-| $80F | テスト | | ビット 5-4 が ASC の動きで変わる。ビット 6 は書いてはいけない。ビット 7 は変わりがない |
-| $810-$82F | ボイスの位相と増分 | | ボイスごとに 8 バイト |
-| $840-$FFF | （未使用） | | レジスターはない |
+| $000-$3FF | FIFO A / RAM | | Writing appends to FIFO A. In wavetable mode, the tables of voices 0 and 1 |
+| $400-$7FF | FIFO B / RAM | | Writing appends to FIFO B. In wavetable mode, the tables of voices 2 and 3 |
+| $800 | Version | $00 | Reads $00 ($B0 on the EASC) |
+| $801 | Mode | $00 | 0 = paused, 1 = FIFO, 2 = wavetable |
+| $802 | Output | $80 | Mono / stereo, mute. The function of bits 7 and 4-2 is unknown |
+| $803 | FIFO clear | | Empties the FIFOs |
+| $804 | Status | | A FIFO fell below 512 or became full. Reading resets it to 0 |
+| $805 | Voice flags | $00 | A flag for each voice's wraparound, output stop and interrupt |
+| $806 | Volume | $60 (volume 3) | Volume of the speaker and line output |
+| $807 | Sample rate | | 0, 2 and 3 give 22,254.5Hz, 22,050Hz and 44,100Hz. 1 stops the clock |
+| $809 | Internal value | | Shows a value the ASC is working on, just for an instant |
+| $80F | Test | | Bits 5-4 change with the activity of the ASC. Bit 6 must not be written. Bit 7 has no effect |
+| $810-$82F | Voice phases and increments | | 8 bytes per voice |
+| $840-$FFF | (unused) | | No registers |
 
-「起動後の値」は、ROM が起動のあとに残す値です（H 2026-12-07）。空欄は、記録していないものです。ここにない `$808`、`$80A`-`$80E`、`$830`-`$83F` は、使っていないアドレスです（下の「そのほか」）。
+"After startup" is the value that the ROM leaves after startup (H 2026-12-07). Blank entries were not recorded. `$808`, `$80A`-`$80E` and `$830`-`$83F`, which are not listed, are unused addresses ("Other observations" below).
 
-#### $000-$7FF（FIFO と RAM）
+#### $000-$7FF (FIFOs and RAM)
 
-- FIFO は A、B とも 1024 サンプルです。満杯のときに書いた分は、捨てられます
-- `$000`-`$3FF` のどこに書いても、FIFO A の末尾に足されます。`$400`-`$7FF` は FIFO B です
-- FIFO のモードで `$000` を読むと、FIFO A の今鳴らしているサンプルの値が返ります。読んでも、取り出されません
-- FIFO A と、ウェーブテーブルのときの `$000`-`$3FF` は、同じ RAM と考えられます。FIFO A を鳴らし終えたあとに `$000` を読むと、その前にウェーブテーブルのボイス 0 の表に書いた値が返ったためです
-- `$801` = 0 と 2 では、`$000`-`$7FF` のすべてを読み戻せます。ウェーブテーブルの表も読み戻せます
-- FIFO が空になると、出力は $80（サンプルの中心の値）に戻ります
-- ウェーブテーブルでは、RAM を 512 バイトずつに分けて、ボイス n は n × $200 から使います
+- FIFOs A and B hold 1024 samples each. Samples written while a FIFO is full are discarded
+- Writing anywhere in `$000`-`$3FF` appends to FIFO A. `$400`-`$7FF` is FIFO B
+- In FIFO mode, reading `$000` returns the value of the FIFO A sample being played. Reading does not remove it
+- FIFO A and `$000`-`$3FF` in wavetable mode appear to be the same RAM: reading `$000` after FIFO A had finished playing returned a value written earlier to the wavetable of voice 0
+- With `$801` = 0 and 2, all of `$000`-`$7FF` can be read back, including the wavetables
+- When a FIFO becomes empty, the output returns to $80 (the center value of a sample)
+- In wavetable mode, the RAM is divided into 512-byte blocks, and voice n uses the one at n × $200
 
-#### $801（モード）
+#### $801 (mode)
 
-| ビット | 読み書き | 内容 |
+| Bit | R/W | Contents |
 |---|---|---|
 | 7-2 | — | |
-| 1-0 | R/W | 0 = 一時停止、1 = FIFO、2 = ウェーブテーブル |
+| 1-0 | R/W | 0 = paused, 1 = FIFO, 2 = wavetable |
 
-- FIFO で鳴らしている途中で 0 にすると、一時停止します。FIFO の中身は残り、`$804` のビットも立ちません。1 に戻すと、続きから鳴ります
-- 一時停止の間は、最後のサンプルを出し続けます（$80 には戻りません）。鳴らし終えて FIFO が空になったときとは違います
+- Setting it to 0 while the FIFO is playing pauses the sound. The FIFO keeps its contents, and no bit of `$804` is set. Setting it back to 1 continues from where it stopped
+- While paused, the last sample is output continuously (it does not return to $80). This differs from when the FIFO has played to the end and is empty
 
-#### $802（出力）
+#### $802 (output)
 
-| ビット | 読み書き | 内容 |
+| Bit | R/W | Contents |
 |---|---|---|
-| 7 | R/W、変 | ウェーブテーブルのモードにすると 1 になる。書いて 0 にするまで消えない。働きはわからない |
+| 7 | R/W, C | Becomes 1 when wavetable mode is selected. Stays until 0 is written. Its function is unknown |
 | 6-5 | — | |
-| 4-2 | R/W | 書いて読み戻せる。働きはわからない |
-| 1 | R/W | 0 = モノラル、1 = ステレオ |
-| 0 | R/W | 1 = 消音（音を出さないが、FIFO は進む） |
+| 4-2 | R/W | Can be written and read back. Their function is unknown |
+| 1 | R/W | 0 = mono, 1 = stereo |
+| 0 | R/W | 1 = mute (no sound, but the FIFOs keep advancing) |
 
-- ビット 1 = 0（モノラル）では、FIFO A を左右に出します。FIFO B は読み出しません。ビット 1 = 1（ステレオ）では、FIFO A が右、FIFO B が左に出ます。ウェーブテーブルでは、ボイス 0、1 の和が右、ボイス 2、3 の和が左です
-- ビット 0 = 1（消音）では、音が出ません。FIFO は読み出され続けます。ウェーブテーブルでも音は出ません
-- ビット 7 は、`$801` = 2 にしてから約 20µs で 1 になります。`$801` を 0 に戻しても 1 のままです。FIFO のモードでは、FIFO が空になっても、あふれても変わりません。左右にも関係しません
-- 起動後の値が $80 なのは、ROM が起動音をウェーブテーブルで鳴らしたためと考えられます。ビット 7 が、ウェーブテーブルのモードにすると立つビットだからです
+- With bit 1 = 0 (mono), FIFO A goes to both left and right, and FIFO B is not read. With bit 1 = 1 (stereo), FIFO A goes to the right and FIFO B to the left. In wavetable mode, the sum of voices 0 and 1 is the right and the sum of voices 2 and 3 is the left
+- With bit 0 = 1 (mute), there is no sound, but the FIFOs continue to be read. There is no sound in wavetable mode either
+- Bit 7 becomes 1 about 20µs after `$801` is set to 2, and stays 1 when `$801` is set back to 0. In FIFO mode it does not change, even when a FIFO becomes empty or overflows. It has nothing to do with left and right either
+- The value after startup is $80 probably because the ROM played the startup sound in wavetable mode, as bit 7 is set when that mode is selected
 
-#### $803（FIFO の消去）
+#### $803 (FIFO clear)
 
-| ビット | 読み書き | 内容 |
+| Bit | R/W | Contents |
 |---|---|---|
-| 7 | R/W | 1 にしてから 0 に戻すと、FIFO A と B が空になる |
+| 7 | R/W | Setting it to 1 and then back to 0 empties FIFOs A and B |
 | 6-0 | — | |
 
-- `$80` を書いてから `$00` を書くと、FIFO が空になります。ビット 7 は、書いた値をそのまま読み戻せます
+- Writing `$80` and then `$00` empties the FIFOs. Bit 7 reads back as written
 
-#### $804（状態）
+#### $804 (status)
 
-| ビット | 読み書き | 内容 |
+| Bit | R/W | Contents |
 |---|---|---|
 | 7-4 | — | |
-| 3 | R0 | FIFO B が満杯になった |
-| 2 | R0 | FIFO B に残っているサンプル数が 512 を下回った |
-| 1 | R0 | FIFO A が満杯になった |
-| 0 | R0 | FIFO A に残っているサンプル数が 512 を下回った（ほかの場合は下の注） |
+| 3 | R0 | FIFO B became full |
+| 2 | R0 | The number of samples left in FIFO B fell below 512 |
+| 1 | R0 | FIFO A became full |
+| 0 | R0 | The number of samples left in FIFO A fell below 512 (see the note below for other cases) |
 
-- `$804` を読むと、すべてのビットが 0 に戻ります
-- ビット 0 と 1 はモノラルでもステレオでも立ちます。ビット 2 は、ステレオ（`$802` のビット 1 = 1）で FIFO B が鳴らされているときに立ちます。ビット 3 は、モノラルでも、FIFO B に書いて満杯になると立ちます
-- ビット 0 は、ほかに 2 つの場合にも立ちます。`$803` で FIFO を空にしたときと、1 サンプルずつゆっくり書いて、残りが増えて 512 を通ったときです。1 回の補充でまとめて書いたときは、増える向きでは立ちませんでした。境目の速さは調べていません。どの場合も、VIA2 の CB1 のフラグが立ちます
-- 鳴らし終えて FIFO が空になったときは、どのビットも立ちません
-- どれかのビットが立つと、ASC が割り込みを出します（下の「割り込み」）。ビットが残っている間は、CPU に次の割り込みが入りません
+- Reading `$804` resets all bits to 0
+- Bits 0 and 1 are set in both mono and stereo. Bit 2 is set while FIFO B is playing in stereo (bit 1 of `$802` = 1). Bit 3 is set when FIFO B is written until full, even in mono
+- Bit 0 is also set in two other cases: when the FIFOs are emptied with `$803`, and when samples are written slowly one at a time and the count rises through 512. When a whole refill was written at once, it was not set on the way up. The speed at which this changes has not been investigated. In every case, the CB1 flag of VIA2 is set
+- When the FIFO has played to the end and is empty, no bit is set
+- When any bit is set, the ASC raises an interrupt ("Interrupts" below). While a bit remains set, the CPU does not get the next interrupt
 
-#### $805（ボイスのフラグ）
+#### $805 (voice flags)
 
-| ビット | 読み書き | 内容 |
+| Bit | R/W | Contents |
 |---|---|---|
-| 7 | R/W | 1 = 出力を止め、フラグが消えるたびに割り込みを出す |
+| 7 | R/W | 1 = stop the output, and raise an interrupt each time a flag clears |
 | 6-4 | — | |
-| 3-0 | R/W、変 | ボイス 3-0 のフラグ。そのボイスの位相が一周すると、ASC が 0 にする |
+| 3-0 | R/W, C | Flags of voices 3-0. The ASC sets a flag to 0 when the phase of that voice wraps around |
 
-- ビット 0-3 は、書いて 1 にしておくと、そのボイスの位相が一周した（表を一周した）ときに、ASC が 0 にします。読み戻すと、まだ一周していないボイスのビットは書いたとおり、一周したボイスのビットは 0 です
-- ビット 7 を立てると、出力が止まります。フラグが 1 のボイスは位相が回り続けますが、音は出ません。フラグが 0 のボイスは、位相も止まります
-- ビット 7 が立っている間は、フラグが消えるたびに ASC が割り込みを出します。割り込みの要求と消し方は、下の「ウェーブテーブルの割り込み」です
-- ビット 7 がなければ、フラグが消えても、ボイスは鳴り続け、音の出方も変わりません
+- If you write 1 to bits 0-3, the ASC sets each one to 0 when the phase of that voice wraps around (has gone through the whole table). Reading back gives the written value for voices that have not wrapped yet, and 0 for those that have
+- Setting bit 7 stops the output. Voices whose flag is 1 keep advancing their phase but make no sound. Voices whose flag is 0 stop advancing too
+- While bit 7 is set, the ASC raises an interrupt each time a flag clears. The interrupt request and how to clear it are in "Wavetable interrupts" below
+- Without bit 7, voices keep playing when their flags clear, and the sound does not change
 
-#### $806（音量）
+#### $806 (volume)
 
-| ビット | 読み書き | 内容 |
+| Bit | R/W | Contents |
 |---|---|---|
-| 7-5 | R/W | 音量 0-7（7 が最大）。値を v とすると、大きさは 2v + 1 に比例する |
+| 7-5 | R/W | Volume 0-7 (7 is the loudest). If the value is v, the amplitude is proportional to 2v + 1 |
 | 4-0 | — | |
 
-- スピーカーだけでなく、ライン出力の大きさも変わります。0 でも無音にはなりません
-- 振幅 ±100 の正弦波を鳴らし、ライン出力を録音して調べました。0 から 7 の大きさは 1：3：5：7：9：11：13：15 です（測った値との差は 1% 以内）。どの値でも、波形はきれいな正弦波のままです（H 2026-12-31）
-- 2026-12-20 の録音では、3 以上で波形の山が折れ曲がって見えました。これは、録音の入力の回路があふれたためと考えられます
+- It changes the level of the line output as well as the speaker. 0 is not silent
+- This was measured by playing a sine wave of amplitude ±100 and recording the line output. The amplitudes from 0 to 7 are 1:3:5:7:9:11:13:15 (within 1% of the measured values). The waveform stays a clean sine wave at every setting (H 2026-12-31)
+- In the recordings of 2026-12-20, the peaks of the wave looked bent at 3 and above. This was probably caused by overload in the input circuit of the recorder
 
-#### $807（サンプルの速さ）
+#### $807 (sample rate)
 
-| ビット | 読み書き | 内容 |
+| Bit | R/W | Contents |
 |---|---|---|
 | 7-2 | — | |
-| 1-0 | R/W | サンプルの速さ（下の表） |
+| 1-0 | R/W | Sample rate (table below) |
 
-| 値 | サンプルの速さ |
+| Value | Sample rate |
 |---|---|
-| 0 | 22,254.5Hz（15.6672MHz ÷ 704） |
-| 1 | クロックが止まる（下を参照） |
-| 2 | 22,050Hz（16.9344MHz ÷ 768） |
-| 3 | 44,100Hz（16.9344MHz ÷ 384） |
+| 0 | 22,254.5Hz (15.6672MHz ÷ 704) |
+| 1 | The clock stops (see below) |
+| 2 | 22,050Hz (16.9344MHz ÷ 768) |
+| 3 | 44,100Hz (16.9344MHz ÷ 384) |
 
-実機で測った速さは、0 で 22,254.5Hz、2 で 22,048.2Hz、3 で 44,098Hz で、計算と合います（H 2026-12-07）。
+The rates measured on real hardware were 22,254.5Hz for 0, 22,048.2Hz for 2 and 44,098Hz for 3, in agreement with the calculation (H 2026-12-07).
 
-- 1 では、サンプルのクロックが止まります。そのかわり、CPU が読み書きをするたびに、FIFO の位置が不規則に進みます。1 種類の読み書きを 40 回すると、ASC の読み書きでは 40 か 64 サンプル（1 回あたり 1.00 か 1.60）進みます。どちらになるかは、読み書きの種類（アドレスと、読みか書きか）ごとに決まっています。たとえば `$000` は、読むと 1.60、書くと 1.00 です。どの種類がどちらになるかの決まりは、見つかっていません。VIA や RAM を読んでも約 24 サンプル（1 回あたり約 0.6）進みます。読み書きをしないと、時間がたっても進みません
-- 1 では、ウェーブテーブルの位相は進みません
-- これは推測ですが、回路図には 3 つ目のクロックの入力がないので、どこにもつながっていない入力（浮いた入力）が、CPU の読み書きのときの信号の雑音を拾っていると考えられます。音には使えません
+- With 1, the sample clock stops. Instead, the FIFO position advances irregularly each time the CPU accesses memory. Repeating one kind of access 40 times advances it by 40 or 64 samples for ASC accesses (1.00 or 1.60 per access). Which of the two depends on the kind of access (the address, and whether it is a read or a write). For example, `$000` gives 1.60 when read and 1.00 when written. No rule for which kind gives which has been found. Reading the VIA or RAM also advances it, by about 24 samples (about 0.6 per access). Without any access, it does not advance however much time passes
+- With 1, the wavetable phase does not advance
+- This is a guess, but since the schematics show no third clock input, an input connected to nothing (a floating input) is probably picking up signal noise from CPU accesses. It cannot be used for sound
 
-#### $809（内部の値）
+#### $809 (internal value)
 
-| ビット | 読み書き | 内容 |
+| Bit | R/W | Contents |
 |---|---|---|
-| 7-0 | R、変 | 読むとたいてい 0。ときどき、ASC が扱っている値が見える |
+| 7-0 | R, C | Usually reads 0. Sometimes shows a value that the ASC is working on |
 
-- 見えるのは、FIFO のモノラルでは鳴らしている FIFO A の値、ウェーブテーブルでは表の値、4 ボイスを足していく途中の和、位相のバイト（ビット 16-23）です。FIFO のステレオでは、値は見えませんでした
-- ウェーブテーブルでは、値が見えるのは `$80F` のビット 5-4 がともに 1（`$80F` = $30）の間だけです。FIFO のモードでは、`$00` の間にも見えます
+- What can be seen is the FIFO A value being played in FIFO mono mode, and in wavetable mode a table value, a partial sum while the four voices are being added, or a byte of a phase (bits 16-23). No value was seen in FIFO stereo mode
+- In wavetable mode, values are visible only while bits 5-4 of `$80F` are both 1 (`$80F` = $30). In FIFO mode, they are also visible while it is `$00`
 
-#### $80F（テスト）
+#### $80F (test)
 
-| ビット | 読み書き | 内容 |
+| Bit | R/W | Contents |
 |---|---|---|
-| 7 | R/W | 1 にしても、CPU の読み書きにも、位相の進みにも、音にも変わりがない |
-| 6 | × | 1 にすると、CPU の読み書き（RAM も）が壊れる |
-| 5-4 | 変 | 2 つがいっしょに 0 と 1 を繰り返す（`$80F` 全体で $00 と $30） |
+| 7 | R/W | Setting it to 1 changes nothing in CPU accesses, phase advance or sound |
+| 6 | × | Setting it to 1 breaks the CPU's memory accesses (RAM too) |
+| 5-4 | C | The two alternate between 0 and 1 together ($00 and $30 for the whole of `$80F`) |
 | 3-0 | — | |
 
-- ビット 4-5 は、ASC の動きに合わせて変わります。1 周（$30 になってから、次に $30 になるまで）の長さは、測るたびに違いました（`$807` = 0 で 61、84、116-122µs）。読む間隔とほぼ同じ長さなので、正しい値は測れていません。`$807` = 1 では 1 のまま動きません
-- ビット 6 を 1 にすると、直後にバスエラー（CPU の読み書きが失敗したときの例外）になるか、例外も出ずに固まります。woshell もテストのプログラムも、このビットは書きません
-- ビット 7 は、ウェーブテーブルで和音を鳴らして確かめました。0 のときと 1 のときの録音で、音の高さ、大きさ、倍音に差はありません（H 2026-12-31）
+- Bits 4-5 change with the activity of the ASC. The length of one cycle (from one change to $30 to the next) was different in each measurement (61, 84 and 116-122µs with `$807` = 0). That is about the same as the interval between reads, so the true value has not been measured. With `$807` = 1, they stay at 1 and do not move
+- Setting bit 6 to 1 immediately causes a bus error (the exception for a failed CPU memory access), or a hang without any exception. Neither woshell nor the test programs write this bit
+- Bit 7 was checked by playing a chord with wavetables. The recordings with 0 and 1 show no difference in pitch, loudness or harmonics (H 2026-12-31)
 
-#### $810-$82F（ボイスの位相と増分）
+#### $810-$82F (voice phases and increments)
 
-| アドレス | 読み書き | 内容 |
+| Address | R/W | Contents |
 |---|---|---|
-| $810 + 8n（4 バイト） | R/W、変 | ボイス n の位相。鳴らしている間は ASC が進める |
-| $814 + 8n（4 バイト） | R/W | ボイス n の増分 |
+| $810 + 8n (4 bytes) | R/W, C | Phase of voice n. Advanced by the ASC while playing |
+| $814 + 8n (4 bytes) | R/W | Increment of voice n |
 
-どちらも、アドレスの小さい方が上位のバイトです。使い方は、下の「ウェーブテーブルのモード」です。
+In both, the lowest address holds the most significant byte. How to use them is in "Wavetable mode" below.
 
 #### $840-$FFF
 
-- レジスターはありません。読むと $00 で、書いても読み戻しは $00 のままです。例外も起きません
-- `$800`-`$83F` のミラーもありません。EASC で読み書きの位置、速さ、左右の音量がある `$F00`-`$F3F` も、SE/30 の ASC にはありません
-- ときどきビット 0 だけが 1 に読めることがあります（下の「そのほか」）
+- There are no registers. They read $00, and still read $00 after a write. No exception occurs
+- `$800`-`$83F` is not mirrored here either. `$F00`-`$F3F`, where the EASC has its read and write positions, rate, and left and right volume, does not exist on the SE/30's ASC
+- Sometimes only bit 0 reads as 1 ("Other observations" below)
 
-### 割り込み
+### Interrupts
 
-- FIFO A の残りが 512 を下回ると、ASC が割り込みを出します。VIA2 の CB1 の入力が下がり（立ち下がり）、CPU にレベル 2 の割り込みが入ります。割り込みのたびに 256 サンプルを補充すると、22,254.5Hz で約 87 回/秒になります（256 サンプルを鳴らす時間ごと）
-- `$804` にビットが残っている間は、割り込みの要求が出たままで、CB1 の信号線は下がったまま（L）です。そのため、割り込みの中では、補充を終えてから `$804` を読みます
-- ステレオでは、FIFO B が 512 を下回ったときにも、CPU に割り込みが入ります（`$804` のビット 2）
-- 鳴らし終えて FIFO が空になっても、割り込みは入りません
-- 44,100Hz（`$807` = 3）のときは、補充している間に、`$804` のビット 0（ステレオではビット 2 も）がもう一度立つことがあります。補充の前に `$804` を読むと、もう一度立ったビットの分の割り込みが、約 0.5ms 後に CPU に入ります。補充を終えてから読めば、これも防げると考えられます
+- When FIFO A falls below 512, the ASC raises an interrupt. The CB1 input of VIA2 goes low (falling edge), and the CPU gets a level 2 interrupt. Refilling 256 samples at each interrupt gives about 87 interrupts per second at 22,254.5Hz (one for each time 256 samples are played)
+- While a bit remains set in `$804`, the interrupt request stays active and the CB1 line stays low (L). In the interrupt, therefore, finish refilling before you read `$804`
+- In stereo, the CPU also gets an interrupt when FIFO B falls below 512 (bit 2 of `$804`)
+- No interrupt occurs when the FIFO has played to the end and is empty
+- At 44,100Hz (`$807` = 3), bit 0 of `$804` (and bit 2 in stereo) may be set again during a refill. If `$804` is read before the refill, the CPU gets an interrupt for that second bit about 0.5ms later. Reading it after the refill should prevent this too
 
-### ウェーブテーブルの割り込み
+### Wavetable interrupts
 
-- `$805` のビット 7 が 1 のとき、ボイスのフラグ（`$805` のビット 0-3）が消える（そのボイスの位相が一周する）と、ASC が割り込みを出し、CPU に割り込みが入ります（VIA2 CB1。`$804` のビットは立ちません）
-- 要求は出たままになり、`$805` か `$804` を読むと消えます。`$805` に書いても消えません。`$000`、`$800`-`$803`、`$806`、`$807`、`$809`、`$80F`、`$810` を読んでも消えません（H 2026-12-31）
-- 読まないと、2 つ目以降のフラグが消えても、割り込みは入りません
-- 割り込みの中で `$805` を読めば、どのボイスが表を一周したかがわかり、要求も消えます
-- ビット 7 が 0 なら、フラグが消えても割り込みは入りません。ウェーブテーブルで鳴らしているだけでも入りません
+- When bit 7 of `$805` is 1 and the flag of a voice (bits 0-3 of `$805`) clears (the phase of that voice wraps around), the ASC raises an interrupt and the CPU gets it (VIA2 CB1. No bit of `$804` is set)
+- The request stays active until `$805` or `$804` is read. Writing `$805` does not clear it. Nor does reading `$000`, `$800`-`$803`, `$806`, `$807`, `$809`, `$80F` or `$810` (H 2026-12-31)
+- If it is not read, no interrupt occurs when the second and later flags clear
+- Reading `$805` in the interrupt tells you which voices have gone through their tables, and also clears the request
+- If bit 7 is 0, no interrupt occurs when a flag clears. Just playing with wavetables causes none either
 
-### ウェーブテーブルのモード（$801 = 2）
+### Wavetable mode ($801 = 2)
 
-- ボイスは 4 つです。RAM `$000`-`$7FF` を 512 バイトずつに分けた波形の表を、ボイス n は n × $200 から使います（ボイス 0 の表は、FIFO A と同じ RAM）
-- 位相（`$810` + 8n、4 バイト）：位相の値は下の 3 バイト（24 ビット）で、1 サンプルごとに増分（`$814` + 8n、4 バイト）だけ進み、2^24 で一周します。表の位置は、この 24 ビットのビット 15-23（9 ビット = 512）です
-- 位相の先頭のバイト（アドレスの小さい方）は位相の一部ではなく、そのボイスの今のサンプル（表の値）が出ます
-- 周波数 = 増分 × サンプルの速さ ÷ 2^24 です。`$807` = 0 なら、増分 × 22,254.5 ÷ 2^24 です（増分 $00050FBB で 440Hz）。`$807` = 2 では 22,050Hz、3 では 44,100Hz で進み、1 では位相は止まります（CPU が読み書きしても進みません）
-- 表の隣り合う値の間は補わず、位置の端数を切り捨てた所の値を出します。そのため、増分の下位のビット（ビット 0-14）が 0 でないと、切り捨てのずれが雑音として聞こえます（聞いた感じでは、サーという音）。波形の傾きが急なほど大きく、振幅を小さくしても減りません。倍音を絞った波形（なめらかで、値が急に跳ぶ所のない波形）にすると減ります。44,100Hz にしても、聞いてわかるほどは減りませんでした
-- ボイスの表の値（符号なし）は、そのまま足され、和の下の 8 ビットが出ます。和は端で止まらずに回り込みます
-- そのため、表の中心の値を、足すボイスの数に合わせて小さくします。4 ボイスを足すモノラルでは $20 にすると、和の中心の値が $80 になります。2 ボイスずつ足すステレオ（`$802` のビット 1 = 1）では $40 にします
-- 表の中心の値を $80 のまま 4 ボイスを鳴らすと、和の中心の値は $200 で、出る下の 8 ビットは $00 です。そこから少し下に振れただけで $FF 側へ飛ぶので、音が割れます
-- ステレオでは、ボイス 0、1 の和が右、ボイス 2、3 の和が左に出ます
-- ボイスごとの音量のレジスターは見つかっていません。表の振幅を変えて書き直します
+- There are four voices. RAM `$000`-`$7FF` is divided into waveform tables of 512 bytes, and voice n uses the one at n × $200 (the table of voice 0 is in the same RAM as FIFO A)
+- Phase (`$810` + 8n, 4 bytes): the phase is the low 3 bytes (24 bits). It advances by the increment (`$814` + 8n, 4 bytes) at every sample and wraps around at 2^24. The position in the table is bits 15-23 of these 24 bits (9 bits = 512)
+- The first byte of the phase (the lowest address) is not part of the phase; it shows the current sample (table value) of that voice
+- Frequency = increment × sample rate ÷ 2^24. With `$807` = 0, this is increment × 22,254.5 ÷ 2^24 (440Hz with an increment of $00050FBB). The phase advances at 22,050Hz with `$807` = 2 and at 44,100Hz with 3, and stops with 1 (it does not advance even when the CPU accesses memory)
+- There is no interpolation between neighboring table values: the fraction of the position is dropped, and the value there is output. So if the low bits of the increment (bits 0-14) are not 0, the error from dropping the fraction is heard as noise (it sounds like a hiss). The steeper the waveform, the louder the noise, and lowering the amplitude does not reduce it. Waveforms with limited harmonics (smooth, without sudden jumps) reduce it. Using 44,100Hz did not reduce it audibly
+- The table values of the voices (unsigned) are simply added, and the low 8 bits of the sum are output. The sum does not stop at the limits; it wraps around
+- The center value of the tables must therefore be lowered to suit the number of voices added. In mono, where four voices are added, $20 makes the center of the sum $80. In stereo (bit 1 of `$802` = 1), where two voices are added on each side, use $40
+- If four voices are played with the center value left at $80, the center of the sum is $200, whose low 8 bits are $00. The slightest swing downwards jumps to the $FF side, and the sound distorts
+- In stereo, the sum of voices 0 and 1 goes to the right, and the sum of voices 2 and 3 to the left
+- No volume register for individual voices has been found. Rewrite the table with a different amplitude instead
 
-### そのほか
+### Other observations
 
-- 使っていないアドレス（`$808`、`$80A`-`$80E`、`$830`-`$83F`、`$840`-`$FFF`）は、たいてい $00 と読めますが、ときどきビット 0 だけが 1 に読めます。`$80A`、`$80D`、`$80E`、`$830`-`$83E`、`$F22`、`$F24`、`$F27` で見ました。書いた値とは関係がありません。どこにもつながっていないビットの値が定まらないためと考えられ、意味のある値ではありません
-- ライン出力の録音で、大きい音が約 1.6 秒続くと 20dB 小さくなったことがあります（2026-12-07、2026-12-20）。別の録音デバイスで録り直すと起きなかったので、録音の側（パソコンの入力）の自動の音量調整と考えられます。ASC の動きではありません
+- Unused addresses (`$808`, `$80A`-`$80E`, `$830`-`$83F`, `$840`-`$FFF`) usually read $00, but sometimes only bit 0 reads as 1. This was seen at `$80A`, `$80D`, `$80E`, `$830`-`$83E`, `$F22`, `$F24` and `$F27`. It has nothing to do with the value written. It is probably a bit that is connected to nothing and has no definite value, so it carries no meaning
+- In recordings of the line output, a loud sound sometimes dropped by 20dB after about 1.6 seconds (2026-12-07, 2026-12-20). It did not happen with another recording device, so it was probably automatic gain control on the recording side (the PC's input), not something the ASC does
 
-### まだわからないこと
+### Still unknown
 
-- `$807` = 1 で選ばれる入力が、どの端子かはわかりません
-- `$802` のビット 7 と、ビット 2-4 の働きはわかりません
-- `$80F` のビット 4-5 の働きはわかりません。ウェーブテーブルでは、ボイスを読んで足している間と考えられます
-- `$80F` のビット 6 を 1 にしたときに、何が起きているかはわかりません
+- Which pin is the input selected by `$807` = 1
+- The function of bit 7 and bits 2-4 of `$802`
+- The function of bits 4-5 of `$80F`. In wavetable mode, they probably indicate when voices are being read and added
+- What happens when bit 6 of `$80F` is set to 1
 
-## RTC と PRAM（Apple 343-0042-B、`rtc.c`）
+## RTC and PRAM (Apple 343-0042-B, `rtc.c`)
 
-RTC は、電池で動く時計のチップです。電源を切っても内容が残る、256 バイトの設定の領域（PRAM）も持っています。
+The RTC is a battery-powered clock chip. It also has a 256-byte area for settings that survives power-off (PRAM).
 
-- VIA1 ポート B のビット 0-2 につながっています（G 表 4-14、S p.4）。G は、通信の手順を IM に任せています
-- 命令は 1 バイトか 2 バイトです。命令の中の z、a、b は、値の入るビットです。z は読み書き（1 なら読む、0 なら書く）、a と b はアドレスのビットです
+- It is connected to bits 0-2 of VIA1 port B (G table 4-14, S p.4). For the communication procedure, G refers to IM
+- Commands are 1 or 2 bytes. z, a and b in a command are bits that take a value: z is read or write (1 to read, 0 to write), and a and b are address bits
 
-| 命令 | 内容 |
+| Command | Contents |
 |---|---|
-| z00aa001 | 秒（4 バイトのカウンター）。aa = 0 が最下位のバイト、3 が最上位のバイト |
-| 00110101 | 書き込み禁止。続けて送るデータのビット 7 が 1 で禁止、0 で許可 |
-| z0111aaa 0bbbbb00 | 256 バイトの PRAM（2 バイトの命令）。1 バイト目の aaa と 2 バイト目の bbbbb をつないだ aaabbbbb が、PRAM のアドレス |
+| z00aa001 | Seconds (a 4-byte counter). aa = 0 is the least significant byte, 3 the most significant |
+| 00110101 | Write protection. If bit 7 of the data byte sent next is 1, writing is disabled; if 0, enabled |
+| z0111aaa 0bbbbb00 | 256-byte PRAM (2-byte command). The PRAM address is aaabbbbb, made by joining aaa of the first byte and bbbbb of the second |
 
-- PRAM の 2 バイトの命令は、手元の資料になく、実機で読み書きを確かめました（H 2026-11-13）
-- 本体の電池が切れていると、時計は電源を入れた時点を 0 として数え直し、PRAM は ROM が決まった値で初期化し直します（H 2026-11-13）
+- The 2-byte PRAM commands are not in the documents at hand; reading and writing were confirmed on real hardware (H 2026-11-13)
+- If the machine's battery is dead, the clock restarts from 0 at power-on, and the ROM reinitializes PRAM with fixed values (H 2026-11-13)
 
-## ADB（`adb.c`、`keyboard.c`、`mouse.c`）
+## ADB (`adb.c`, `keyboard.c`, `mouse.c`)
 
-ADB は、キーボードやマウスをつなぐ、Apple のバスです。VIA1 と ADB の機器の間には、ADB のトランシーバー（送受信回路）があります。
+ADB is Apple's bus for connecting keyboards and mice. There is an ADB transceiver between VIA1 and the ADB devices.
 
-| 線 | 内容 |
+| Line | Contents |
 |---|---|
-| VIA1 PB3 | vFDBInt：ADB の割り込み（0 = 処理待ちの通信がある） |
-| VIA1 PB5-PB4 | vFDesk2、vFDesk1：トランシーバーの状態 ST1、ST0（下の表） |
-| VIA1 SR | データ。シフトレジスター SR で 1 バイトずつ送受信し、そのクロックは CB1 |
+| VIA1 PB3 | vFDBInt: ADB interrupt (0 = there is communication to handle) |
+| VIA1 PB5-PB4 | vFDesk2, vFDesk1: transceiver state ST1, ST0 (table below) |
+| VIA1 SR | Data. Sent and received one byte at a time through the shift register SR, clocked by CB1 |
 
-| ST1、ST0 | 状態 |
+| ST1, ST0 | State |
 |---|---|
-| 0、0 | コマンドを送る |
-| 0、1 | 偶数番目のバイト |
-| 1、0 | 奇数番目のバイト |
-| 1、1 | 待機 |
+| 0, 0 | Send a command |
+| 0, 1 | Even-numbered byte |
+| 1, 0 | Odd-numbered byte |
+| 1, 1 | Idle |
 
-出典：G 表 4-14 と 8 章、S p.4、`adb.c`。
+Sources: G table 4-14 and chapter 8, S p.4, `adb.c`.
 
-- 通信の手順（状態を偶数と奇数で交互に変えてバイトを送受信する手順、応答なし、サービス要求）は、Linux の `drivers/macintosh/via-macii.c` を参考にし、実機で確かめました（H）
-- キーコードは、実機で確かめた US 配列の表です（H）
-- コマンドの形は G 8 章によります。上位 4 ビットがアドレスで、Talk / Listen / Flush / SendReset と、レジスター R0〜R3 を選びます
-- R3 の形も G 8 章によります。1 バイト目の下位 4 ビットがアドレス、2 バイト目が handler ID（機器の種類や動き方を表す番号）です
-- 既定のアドレス（2 = キーボード、3 = マウス、4 = タブレット）と、マウスの R0 の形（ボタンと 7 ビットの動き）も G 8 章によります
-- 実機（2026-12-20）では、キーボードとマウスの両方から R0 を受け取れました。マウスの動きは、右と下が正です
-- Listen も実機で動きました。R3 の 1 バイト目が新しいアドレスで、2 バイト目の $FE は「アドレスだけを変える」意味です。アドレス 3 のマウスに `05 FE` を書くとアドレス 5 へ移り、アドレス 5 で `03 FE` を書くと 3 に戻りました
-- handler を 1 にする Listen（`03 01`）は受け付けられず、handler は $02 のままでした。Listen を送っても、`adb` コマンドの restarts（送り直しの回数）は増えませんでした
-- 実機の Talk R3 は、キーボードが `4c 02`、マウスが `48 02` または `4a 02` でした（handler はどちらも $02）。1 バイト目の下位 4 ビットはアドレスではなく、マウスでは読むたびに変わりました。G 8 章のとおり、機器は Talk R3 に、アドレスの代わりにランダムな値を返します（アドレスの衝突を見つけるため）。ビット 5（サービス要求を出してよい）は、どちらも 0 でした
-- 起動してすぐ、トランシーバーが待機しているときに Talk R3 を送ると、実機では返ってくる値が壊れました（キーボードで `fd 2c`）。今は、先にキーボードへの問い合わせを始め、その合間に送ります。こうすると、起動したときに探した R3 も `4c 02`、`4a 02` になりました
-- 起動したときに 1 回だけ、割り込みが 0.1 秒止まり、送り直しが起きます（`adb` コマンドの restarts が 1 になります。実機でも MAME でも同じ）。そのあとは止まりません。原因はまだ調べていません
-- MAME では、キーボードとマウスが Talk R3 に `02 01`、`03 01` と答えました（handler $01）
-- MAME では、「応答なし」の直後の 2 バイト目でも、ADB の割り込み（vFDBInt）が 0 のままになります。そのため、そのときはサービス要求かどうかを見分けられません。そこで、問い合わせは、データがなければいつも、問い合わせる機器の一覧の次の機器へ進めます
+- The communication procedure (transferring bytes while alternating the state between even and odd, no reply, service request) is based on Linux's `drivers/macintosh/via-macii.c` and was confirmed on real hardware (H)
+- The key codes are a US layout table confirmed on real hardware (H)
+- The format of commands follows G chapter 8. The top 4 bits are the address, and the rest select Talk / Listen / Flush / SendReset and the register R0 to R3
+- The format of R3 also follows G chapter 8. The low 4 bits of the first byte are the address, and the second byte is the handler ID (a number for the type of device and how it behaves)
+- The default addresses (2 = keyboard, 3 = mouse, 4 = tablet) and the format of the mouse's R0 (the button and 7-bit movement) also follow G chapter 8
+- On real hardware (2026-12-20), R0 was received from both the keyboard and the mouse. For mouse movement, right and down are positive
+- Listen also worked on real hardware. The first byte of R3 is the new address, and $FE in the second byte means "change only the address". Writing `05 FE` to the mouse at address 3 moved it to address 5, and writing `03 FE` at address 5 moved it back to 3
+- A Listen that sets the handler to 1 (`03 01`) was not accepted, and the handler stayed at $02. Sending Listen did not increase the restarts shown by the `adb` command
+- On real hardware, Talk R3 gave `4c 02` for the keyboard and `48 02` or `4a 02` for the mouse (handler $02 for both). The low 4 bits of the first byte were not the address, and on the mouse they changed with every read. As G chapter 8 says, devices answer Talk R3 with a random value in place of the address (to detect address collisions). Bit 5 (service requests allowed) was 0 on both
+- When Talk R3 was sent right after startup, with the transceiver idle, the value returned on real hardware was corrupted (`fd 2c` for the keyboard). Now, polling of the keyboard starts first, and the command is sent in between. With this, R3 as found at startup is also `4c 02` and `4a 02`
+- Once at startup, the interrupts stop for 0.1 seconds and a restart occurs (restarts in the `adb` command becomes 1, both on real hardware and in MAME). They do not stop after that. The cause has not been investigated yet
+- In MAME, the keyboard and mouse answered Talk R3 with `02 01` and `03 01` (handler $01)
+- In MAME, the ADB interrupt (vFDBInt) stays 0 even at the second byte right after "no reply", so in that case a service request cannot be told apart. For this reason, whenever a poll returns no data, polling always moves on to the next device in the list
 
-## SWIM（`floppy.c`）
+## SWIM (`floppy.c`)
 
-SWIM は、フロッピーのドライブを動かすチップです。
+The SWIM is the chip that runs the floppy drives.
 
-- アドレスは、ローメモリ変数 IWM から取ります（G 図 3-6 では VIA1 + $16000）。NetBSD/mac68k（`iwm_fd.c`）も、SE/30 と同じ系統の機種で $50F0 0000 + $16000 としています。実機でも、ローメモリ変数の値はこれと同じでした（H 2026-12-05）
-- レジスターは $200 おきに並びます（D：*SWIM Chip User's Reference*、NetBSD）
-- IWM モードの 16 本の線、状態のバイト、ISM モードのレジスターと、ISM から IWM への戻し方は、Apple の社内資料 *SWIM Chip User's Reference* Rev 1.5（1988。[archive.org の SWIMDesignDocs](https://archive.org/details/SWIMDesignDocs)）によります（D）
-- ドライブのレジスターの番号と意味は、NetBSD/mac68k（`iwmreg.h`。*Inside Macintosh* III-34〜44 による）と Linux（`drivers/block/swim.c`）の表が一致したものです。番号 5 と D は Linux だけにあります（SuperDrive 用。D）
-- SEL は、VIA1 ポート A のビット 5 です（G 表 4-5、S p.4）
+- The address is taken from the low-memory variable IWM (VIA1 + $16000 in G figure 3-6). NetBSD/mac68k (`iwm_fd.c`) also uses $50F0 0000 + $16000 for machines of the same family as the SE/30. The value of the low-memory variable on real hardware was the same (H 2026-12-05)
+- The registers are $200 apart (D: *SWIM Chip User's Reference*, NetBSD)
+- The 16 lines of IWM mode, the status byte, the registers of ISM mode, and how to return from ISM to IWM follow Apple's internal document *SWIM Chip User's Reference* Rev 1.5 (1988, [SWIMDesignDocs on archive.org](https://archive.org/details/SWIMDesignDocs)) (D)
+- The numbers and meanings of the drive registers are those on which the tables in NetBSD/mac68k (`iwmreg.h`, based on *Inside Macintosh* III-34 to 44) and Linux (`drivers/block/swim.c`) agree. Numbers 5 and D are only in Linux (for the SuperDrive. D)
+- SEL is bit 5 of VIA1 port A (G table 4-5, S p.4)
 
-## SCSI（NCR 53C80、`scsi.c`）
+## SCSI (NCR 53C80, `scsi.c`)
 
-SCSI のチップは NCR 53C80（回路図の UI12。NCR 5380 の CMOS 版）です。読み出しだけに使います。
+The SCSI chip is an NCR 53C80 (UI12 in the schematics, the CMOS version of the NCR 5380). It is used only for reading.
 
-- アドレスは VIA1 + $10000 です（G 図 3-6 の SCSI）
-- レジスターは $10 おきに並びます。チップの A0-A2 が、本体のアドレス線 A4-A6 につながっているためです。データ線は D24-D31 です（S p.6）
-- レジスターのビットと転送の手順は、NCR の *5380-53C80 SCSI Interface Chip Design Manual*（SP-1051、1986 年 3 月。[bitsavers](https://bitsavers.org/) の `components/ncr_symbios/scsi/5380/`）によります。NetBSD（`ncr5380reg.h`）の定義とも一致します（D）
+- The address is VIA1 + $10000 (SCSI in G figure 3-6)
+- The registers are $10 apart, because A0-A2 of the chip are connected to address lines A4-A6 of the machine. The data lines are D24-D31 (S p.6)
+- The register bits and the transfer procedure follow NCR's *5380-53C80 SCSI Interface Chip Design Manual* (SP-1051, March 1986. `components/ncr_symbios/scsi/5380/` on [bitsavers](https://bitsavers.org/)). They also agree with the definitions in NetBSD (`ncr5380reg.h`) (D)
 
-| オフセット | read | write |
+| Offset | read | write |
 |---|---|---|
-| +$00 | 今のバスのデータ | 出力するデータ |
-| +$10 | 本体の信号（調停の状態を含む） | 本体の信号（データの出力、ATN、SEL、BSY、ACK、RST） |
-| +$20 | モード | モード（ビット 0 = 調停を始める） |
-| +$30 | 予想するフェーズ | 予想するフェーズ |
-| +$40 | 今のバスの信号（REQ、BSY、フェーズなど） | 選ばれたときに割り込みを出す ID |
-| +$50 | 状態（DRQ、割り込み、フェーズの一致など） | DMA の送信を始める |
-| +$60 | DMA で受け取ったデータ | DMA の受信を始める（ターゲット） |
-| +$70 | 読むと、割り込みとパリティーエラーが消える | DMA の受信を始める（イニシエーター） |
+| +$00 | Current data on the bus | Data to output |
+| +$10 | Initiator signals (including the arbitration state) | Initiator signals (data output, ATN, SEL, BSY, ACK, RST) |
+| +$20 | Mode | Mode (bit 0 = start arbitration) |
+| +$30 | Expected phase | Expected phase |
+| +$40 | Current bus signals (REQ, BSY, phase and so on) | ID that raises an interrupt when selected |
+| +$50 | Status (DRQ, interrupt, phase match and so on) | Start DMA send |
+| +$60 | Data received by DMA | Start DMA receive (target) |
+| +$70 | Reading clears the interrupt and the parity error | Start DMA receive (initiator) |
 
-- データの転送には 3 つの方法があります（G 11 章）。woshell は、CPU が REQ を見て ACK を動かす、いちばん単純な方法を使います。疑似 DMA（$5000 6000 と $5001 2000）は速いのですが、データが間に合わないとバスエラーになるので、まだ使っていません
-- 本体の ID は 7 です。ATN を出さずに機器を選ぶので、機器がコマンドの途中でバスを放すことはありません
-- DRQ は VIA2 の CA2、IRQ は VIA2 の CB2 につながっています（S p.4、p.6）。割り込みは許可していません
-- 実機で、540MB の SCSI ディスクのエミュレーターから読めました。1MB を RAM に読み込む速さは 198KB/s です（H 2027-01-01）
+- There are three ways to transfer data (G chapter 11). woshell uses the simplest one, in which the CPU watches REQ and drives ACK. Pseudo-DMA ($5000 6000 and $5001 2000) is faster, but causes a bus error if the data does not arrive in time, so it is not used yet
+- The machine's own ID is 7. Devices are selected without ATN, so a device never releases the bus in the middle of a command
+- DRQ is connected to CA2 of VIA2, and IRQ to CB2 of VIA2 (S p.4, p.6). The interrupts are not enabled
+- On real hardware, data could be read from a 540MB SCSI disk emulator. Loading 1MB into RAM runs at 198KB/s (H 2027-01-01)
 
-## 画面
+## Screen
 
-| 項目 | 値 |
+| Item | Value |
 |---|---|
-| 大きさ | 512 × 342 ドット |
-| 表示 | 白黒。1 ドット 1 ビットで、1 = 黒 |
-| 1 行 | 64 バイト（ローメモリ変数 ScreenRow） |
-| フレームバッファ | ローメモリ変数 ScrnBase から取る |
+| Size | 512 × 342 pixels |
+| Display | Black and white. 1 bit per pixel, 1 = black |
+| One row | 64 bytes (low-memory variable ScreenRow) |
+| Frame buffer | Taken from the low-memory variable ScrnBase |
 
-出典：G 2・12 章、IM。
+Sources: G chapters 2 and 12, IM.
 
-## MAME と実機の動作の違い
+## Differences between MAME and real hardware
 
-MAME の SE/30 は、次のところが実機と違います。MAME で試して、実機と違う動きになったときの参考です。
+MAME's SE/30 differs from real hardware in the following ways. Use this as a reference when something behaves differently in MAME.
 
-- MAME では、スロット $E の割り込みが 2 フレームに 1 回（約 30Hz）しか入りません。また、VIA1 PB6 で要求を消さなくても、次の割り込みが入ります
-- MAME では、SCC のチャンネル A の名前が `printer`、B が `modem` です（Apple の資料と逆）
-- MAME は、SCC の RTxC をそのままクロックにする形（115200、230400bps）を再現していないので、その速さは試せません
-- MAME では、ASC のサンプルの速さが約 22,257Hz で、音量（`$806`）も再現していません。`$807` = 2（22,050Hz）にしても速さは変わらないので、補充が足りなくなり、音に雑音が混じります
-- MAME では、ASC のウェーブテーブルで、ステレオ（`$802` のビット 1 = 1）でも左右に同じ音が出ます。位相の先頭のバイト（今のサンプル）と `$809` も再現していません
-- MAME では、ASC の `$805` のフラグが、位相が一周しても消えません
+- In MAME, the slot $E interrupt arrives only once every 2 frames (about 30Hz). The next interrupt also arrives even if the request is not cleared with VIA1 PB6
+- In MAME, SCC channel A is named `printer` and B is named `modem` (the opposite of Apple's documentation)
+- MAME does not emulate using the SCC's RTxC directly as the clock (115200 and 230400bps), so those speeds cannot be tried
+- In MAME, the ASC's sample rate is about 22,257Hz, and the volume (`$806`) is not emulated. Setting `$807` = 2 (22,050Hz) does not change the rate, so refills fall short and noise gets into the sound
+- In MAME, ASC wavetables produce the same sound on the left and right even in stereo (bit 1 of `$802` = 1). The first byte of the phase (the current sample) and `$809` are not emulated either
+- In MAME, the flags in the ASC's `$805` do not clear when a phase wraps around

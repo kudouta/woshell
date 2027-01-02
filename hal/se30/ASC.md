@@ -1,8 +1,10 @@
-# ASC の使い方
+# Using the ASC
 
-SE/30 の音源の IC、ASC（Apple Sound Chip）で音を鳴らす手順です。レジスターの一覧、ビットごとの意味、調べ方と根拠は、[HARDWARE.md](HARDWARE.md) の「ASC」の節にあります。ここでは、そこに書いた値を使って、何をどの順に行うかを説明します。
+English | [日本語](ASC.ja.md)
 
-コードの例は、OS を使わないプログラムの中で、そのまま使える形にしてあります。ASC のアドレスは `$50F1 4000` です。
+This is a guide to playing sound with the ASC (Apple Sound Chip), the sound chip of the SE/30. The list of registers, the meaning of each bit, how they were investigated and the evidence are in the "ASC" section of [HARDWARE.md](HARDWARE.md). This guide uses those facts to explain what to do and in what order.
+
+The sample code can be used as it is in a program that runs without an operating system. The address of the ASC is `$50F1 4000`.
 
 ```c
 #include <stdint.h>
@@ -10,233 +12,233 @@ SE/30 の音源の IC、ASC（Apple Sound Chip）で音を鳴らす手順です�
 #define ASC ((volatile uint8_t *)0x50F14000)
 ```
 
-## どちらのモードを使うか
+## Which mode to use
 
-ASC には、音の作り方が違う 2 つのモードがあります。
+The ASC has two modes that produce sound in different ways.
 
-| | FIFO（`$801` = 1） | ウェーブテーブル（`$801` = 2） |
+| | FIFO (`$801` = 1) | Wavetable (`$801` = 2) |
 |---|---|---|
-| 音の作り方 | CPU がサンプルを 1 つずつ書く | CPU が 1 周期の波形を書いておくと、ASC が繰り返し読む |
-| 向いている音 | 録音した音、CPU で合成した音 | 単純な波形を 4 つまで重ねる曲や効果音 |
-| 鳴っている間の CPU の仕事 | 約 23ms 以内ごとの補充 | 音の高さや大きさを変えるときだけ |
-| 同時に鳴る数 | CPU で足せば、いくつでも | 4 ボイス |
-| 使っているプログラム | woshell の `wav` と `beep`（`asc.c`、`pcm.c`） | woshell にはない |
+| How sound is made | The CPU writes samples one by one | The CPU writes one cycle of a waveform, and the ASC reads it over and over |
+| Good for | Recorded sound, sound synthesized by the CPU | Music and sound effects that combine up to 4 simple waveforms |
+| CPU work while playing | A refill at least about every 23ms | Only when changing pitch or loudness |
+| Sounds at the same time | Any number, if the CPU adds them | 4 voices |
+| Used by | `wav` and `beep` in woshell (`asc.c`, `pcm.c`) | Nothing in woshell |
 
-録音した音を鳴らすなら FIFO です。2 つのモードは同じ RAM を使うので、同時には使えません。
+For recorded sound, use the FIFO. The two modes share the same RAM, so they cannot be used at the same time.
 
-## FIFO で鳴らす
+## Playing with the FIFO
 
-### いちばん短い例
+### The shortest example
 
-RAM にある 8 ビットの符号なしのサンプル（中心の値は `$80`）を、22,254.5Hz のモノラルで鳴らします。割り込みは使わず、鳴らし終わる少し前まで戻りません。
+This plays 8-bit unsigned samples in RAM (center value `$80`) in mono at 22,254.5Hz. It uses no interrupts, and does not return until shortly before the sound ends.
 
 ```c
 void fifo_play(const uint8_t *p, uint32_t n)
 {
-    ASC[0x801] = 1;                     /* FIFO のモード */
+    ASC[0x801] = 1;                     /* FIFO mode */
     ASC[0x807] = 0;                     /* 22,254.5Hz */
-    ASC[0x806] = 5 << 5;                /* 音量 5 (0-7) */
-    ASC[0x803] = 0x80;                  /* FIFO を空にする */
+    ASC[0x806] = 5 << 5;                /* volume 5 (0-7) */
+    ASC[0x803] = 0x80;                  /* empty the FIFO */
     ASC[0x803] = 0x00;
 
-    uint32_t chunk = 1024;              /* 最初は FIFO を満たす */
+    uint32_t chunk = 1024;              /* fill the FIFO first */
     while (n) {
         if (chunk > n)
             chunk = n;
         n -= chunk;
         while (chunk--)
-            ASC[0x000] = *p++;          /* FIFO A の末尾に足される */
-        (void)ASC[0x804];               /* 書いている間に立ったビットを消す */
+            ASC[0x000] = *p++;          /* appended to FIFO A */
+        (void)ASC[0x804];               /* clear bits set while writing */
         if (!n)
             break;
-        while (!(ASC[0x804] & 0x01))    /* 残りが 512 を下回るまで待つ */
+        while (!(ASC[0x804] & 0x01))    /* wait until fewer than 512 are left */
             ;
         chunk = 512;
     }
 }
 ```
 
-守ることは 3 つです。
+There are three rules to follow.
 
-1. **音量は自分で設定します。** ROM が起動音のあとに残した値のままだと、鳴らないことがあります。
-2. **サンプルを書き終えてから `$804` を読みます。** ビット 0 は、`$803` で FIFO を空にしたときと、書いて 512 を超えたときにも立つことがあります。読んで消しておかないと、次の待ちがすぐに終わり、書きすぎた分が捨てられます。
-3. **最後のサンプルを書いたあと、すぐに止めません。** FIFO には最大 1024 サンプル（約 46ms 分）が残っています。鳴らし終えて空になっても `$804` のビットは立たないので、時間で待ちます。
+1. **Set the volume yourself.** With the value left by the ROM after the startup sound, you may hear nothing.
+2. **Read `$804` after you have finished writing samples.** Bit 0 can also be set when the FIFO is emptied with `$803`, and when writing takes the count above 512. If you do not clear it by reading, the next wait ends at once, and the samples written in excess are discarded.
+3. **Do not stop right after writing the last sample.** Up to 1024 samples (about 46ms) are still in the FIFO. No bit of `$804` is set when the FIFO has played to the end and is empty, so wait by time.
 
-### 割り込みで補充する
+### Refilling in an interrupt
 
-ほかの仕事をしながら鳴らすには、割り込みの中で補充します。使える割り込みは 2 つあります。
+To play while doing other work, refill in an interrupt. There are two interrupts you can use.
 
-| 割り込み | 特徴 |
+| Interrupt | Characteristics |
 |---|---|
-| 垂直同期（VIA2 の CA1、約 16.7ms ごと） | ほかの仕事と共用できる。FIFO の残りは、自分で計算する。woshell はこの方法 |
-| ASC（VIA2 の CB1） | 残りが 512 を下回ると入る。残りの計算は要らないが、`$804` を読む順番を間違えると、次の割り込みが来なくなる |
+| Vertical sync (CA1 of VIA2, about every 16.7ms) | Can be shared with other work. You calculate how much is left in the FIFO yourself. woshell does it this way |
+| ASC (CB1 of VIA2) | Arrives when fewer than 512 are left. Nothing to calculate, but if you read `$804` at the wrong point, the next interrupt never arrives |
 
-#### 垂直同期で補充する（woshell の方法）
+#### Refilling at vertical sync (as in woshell)
 
-22,254.5Hz では、垂直同期 1 回の間に約 370 サンプルが鳴ります。FIFO は 1024 サンプルなので、毎回補充すれば間に合います。
+At 22,254.5Hz, about 370 samples are played between vertical syncs. The FIFO holds 1024 samples, so refilling every time is enough.
 
-1. 前の補充からの時間を測り、鳴らされたサンプル数を計算して、FIFO の残りを求めます。VIA1 のタイマー 2 は 783,360Hz で進むので、1 サンプルの長さは次のとおりです。
+1. Measure the time since the last refill, calculate how many samples were played, and work out how many are left in the FIFO. Timer 2 of VIA1 runs at 783,360Hz, so the length of one sample is:
 
-   | `$807` | サンプルの速さ | 1 サンプルの長さ（タイマーのカウント） |
+   | `$807` | Sample rate | Length of one sample (timer counts) |
    |---|---|---|
    | 0 | 22,254.5Hz | 176 ÷ 5 = 35.2 |
-   | 2 | 22,050Hz | 26112 ÷ 735 = 約 35.5 |
+   | 2 | 22,050Hz | 26112 ÷ 735 = about 35.5 |
 
-2. `$804` のビット 0 で、計算を合わせ直します。`$807` = 2 のクロックは、タイマーのクロックとは別の水晶から作られるので、長く鳴らすと計算が少しずつずれるためです。
-3. 補充したあとの残りが 882 になるように、足りない分を書きます。
-4. 書いたあとで `$804` を読み、ビットを消します。
+2. Correct the calculation with bit 0 of `$804`. The clock for `$807` = 2 comes from a different crystal than the timer's clock, so the calculation drifts little by little over a long sound.
+3. Write enough samples to bring the count after the refill to 882.
+4. After writing, read `$804` to clear the bits.
 
-882 は、512 + 370 です。次の垂直同期のときに、残りがちょうど 512 くらいになります。すると、ビット 0 が立っていれば計算より早く減り、立っていなければ遅く減ったとわかります。
+882 is 512 + 370. At the next vertical sync, the count is then right around 512. If bit 0 is set, the FIFO drained faster than calculated; if not, slower.
 
-コードは [asc.c](asc.c) の `asc_poll` です。この方法で、60 秒の WAV を実機で途切れなく鳴らせました（2027-01-01）。1 回の補充にかかった最大の時間は、次のとおりです。
+The code is `asc_poll` in [asc.c](asc.c). With this method, a 60-second WAV played without gaps on real hardware (2027-01-01). The longest time taken by one refill was:
 
-| 音 | 時間 |
+| Sound | Time |
 |---|---|
-| 22,050Hz、8 ビット、モノラル | 1.4ms |
-| 22,050Hz、16 ビット、ステレオ | 2.5ms |
-| 44,100Hz、16 ビット、ステレオ（22,050Hz に直しながら） | 4.3ms |
+| 22,050Hz, 8-bit, mono | 1.4ms |
+| 22,050Hz, 16-bit, stereo | 2.5ms |
+| 44,100Hz, 16-bit, stereo (converted to 22,050Hz on the fly) | 4.3ms |
 
-#### ASC の割り込みで補充する
+#### Refilling in the ASC interrupt
 
-割り込みの中の順番は、**補充してから `$804` を読む**です。`$804` にビットが残っている間は、割り込みの信号線が下がったままになり、次の割り込みが入りません。先に読むと、補充の途中で立ったビットが残ることがあります。くわしくは HARDWARE.md の「割り込み」を見てください。
+The order inside the interrupt is: **refill, then read `$804`**. While a bit remains set in `$804`, the interrupt line stays low and the next interrupt does not arrive. If you read first, a bit set during the refill can remain. See "Interrupts" in HARDWARE.md for details.
 
-1 回に 256 サンプルを足すと、22,254.5Hz で約 87 回/秒になります。鳴らし終えて FIFO が空になったときは、割り込みが入りません。続けて鳴らすときは、もう一度 FIFO を満たすところから始めます。
+Adding 256 samples at a time gives about 87 interrupts per second at 22,254.5Hz. No interrupt arrives when the FIFO has played to the end and is empty. To play again, start by filling the FIFO.
 
-### 録音した音を合わせる
+### Converting recorded sound
 
-ASC に書けるのは、8 ビットの符号なしのサンプルだけです。ほかの形式は、書く前に直します（[pcm.c](pcm.c)）。
+The ASC accepts only 8-bit unsigned samples. Convert other formats before writing ([pcm.c](pcm.c)).
 
-| 元の形式 | 直し方 |
+| Original format | How to convert |
 |---|---|
-| 16 ビット、24 ビット | 上位の 8 ビットを取り出し、`$80` と XOR する（符号付きを符号なしにする） |
-| 22,050Hz | `$807` = 2 にすれば、そのまま書ける |
-| 11,025Hz | `$807` = 2 にして、同じサンプルを 2 回ずつ書く |
-| 44,100Hz | `$807` = 2 にして、続く 2 つの平均を書く |
-| そのほか | `$807` = 0 にして、元の位置を「元の速さ ÷ 22,254.5」ずつ進める |
+| 16-bit, 24-bit | Take the top 8 bits and XOR with `$80` (signed to unsigned) |
+| 22,050Hz | Write as it is, with `$807` = 2 |
+| 11,025Hz | With `$807` = 2, write each sample twice |
+| 44,100Hz | With `$807` = 2, write the average of each pair of samples |
+| Others | With `$807` = 0, advance the position in the source by "original rate ÷ 22,254.5" per sample |
 
-44,100Hz を 1 つおきに書くだけだと、高い音が雑音に変わります。平均を取るのは、これを減らすためです。
+If you just write every other sample of a 44,100Hz sound, high frequencies turn into noise. Averaging reduces this.
 
-`$807` = 3 なら 44,100Hz のまま鳴らせます。ただし、垂直同期 1 回の間に約 740 サンプル減るので、1024 サンプルの FIFO では余裕がわずかしかありません。woshell では使っていません。
+With `$807` = 3, you can play at 44,100Hz as it is. However, about 740 samples are used up between vertical syncs, which leaves little margin with a 1024-sample FIFO. woshell does not use it.
 
-### ステレオで鳴らす
+### Playing in stereo
 
-`$802` に `$02` を書くと、FIFO A が右、FIFO B が左に出ます。`$000` に右、`$400` に左のサンプルを、同じ数だけ書きます。
+Writing `$02` to `$802` sends FIFO A to the right and FIFO B to the left. Write the right samples to `$000` and the left samples to `$400`, the same number of each.
 
-- **モノラルから切り替えるときは、`$803` で FIFO を空にします。** モノラルの間、FIFO B は減りません。書いた分が残っていると、左右がずれます。
-- **モノラルに戻すときは、`$802` を元の値に戻します。** ROM が残す値は `$80` です。
-- 内蔵スピーカーには、左右を混ぜた音が出ます。左右を聞き分けるには、背面の音声出力を使います。
+- **When switching from mono, empty the FIFOs with `$803`.** FIFO B does not drain in mono. If anything written to it is still there, left and right will be out of step.
+- **When going back to mono, restore the original value of `$802`.** The ROM leaves `$80`.
+- The internal speaker plays left and right mixed together. To hear them separately, use the sound output on the back.
 
-### 止める
+### Stopping
 
-| したいこと | 方法 |
+| What you want | How |
 |---|---|
-| すぐに止める | `$803` に `$80`、`$00` の順に書いて FIFO を空にする。出力は `$80`（無音）になる |
-| 一時停止する | `$801` を 0 にする。1 に戻すと、続きから鳴る |
-| 自然に終える | 最後のサンプルのあとに `$80` を書き続けるか、そのまま空になるのを待つ |
+| Stop at once | Write `$80` then `$00` to `$803` to empty the FIFO. The output becomes `$80` (silence) |
+| Pause | Set `$801` to 0. Setting it back to 1 continues from where it stopped |
+| End naturally | Keep writing `$80` after the last sample, or just let the FIFO run empty |
 
-どの方法でも、振れている途中で急に止めると「プツッ」と鳴ります。終わりの 10ms ほどで振幅を 0 まで下げておくと、目立たなくなります（`beep.c`）。
+With any of these, a sudden stop in the middle of a swing makes a click. Fading the amplitude to 0 over the last 10ms or so makes it unnoticeable (`beep.c`).
 
-## ウェーブテーブルで鳴らす
+## Playing with wavetables
 
-### いちばん短い例
+### The shortest example
 
-1 周期の波形（512 個）を 4 つのボイスに書き、和音を鳴らします。
+This writes one cycle of a waveform (512 values) to the four voices and plays a chord.
 
 ```c
-/* ボイス n の増分を書く。上位のバイトから。値が大きいほど高い音になり、0 で止まる */
+/* Write the increment of voice n, high byte first. A larger value gives a higher pitch; 0 stops it */
 void wave_step(int n, uint32_t step)
 {
     for (int i = 0; i < 4; i++)
         ASC[0x814 + 8 * n + i] = (uint8_t)(step >> (24 - 8 * i));
 }
 
-/* 周波数 (Hz) から増分を求める ($807 = 0 のとき)。hz x 2^24 / 22254.5 */
+/* Get the increment from a frequency in Hz (when $807 = 0). hz x 2^24 / 22254.5 */
 uint32_t wave_hz(uint32_t hz)
 {
     return (uint32_t)((uint64_t)hz * 33554432u / 44509u);
 }
 
-/* wave = 1 周期の波形 (512 個、-31 から 31) */
+/* wave = one cycle of a waveform (512 values, -31 to 31) */
 void wave_chord(const int8_t *wave)
 {
-    static const uint16_t hz[4] = { 262, 330, 392, 523 };   /* ド ミ ソ ド */
+    static const uint16_t hz[4] = { 262, 330, 392, 523 };   /* C E G C */
 
-    ASC[0x801] = 0;                     /* 止めてから準備する */
-    ASC[0x805] = 0;                     /* 出力を止めるビットを消しておく */
-    ASC[0x806] = 5 << 5;                /* 音量 5 */
+    ASC[0x801] = 0;                     /* stop while setting up */
+    ASC[0x805] = 0;                     /* clear the bit that stops the output */
+    ASC[0x806] = 5 << 5;                /* volume 5 */
     ASC[0x807] = 0;                     /* 22,254.5Hz */
     for (int n = 0; n < 4; n++) {
         for (int i = 0; i < 4; i++)
-            ASC[0x810 + 8 * n + i] = 0; /* 位相 */
+            ASC[0x810 + 8 * n + i] = 0; /* phase */
         for (int i = 0; i < 512; i++)
             ASC[0x200 * n + i] = (uint8_t)(0x20 + wave[i]);
         wave_step(n, wave_hz(hz[n]));
     }
-    ASC[0x801] = 2;                     /* 鳴り始める */
+    ASC[0x801] = 2;                     /* the sound starts */
 }
 ```
 
-鳴り始めたら、CPU は何もしなくても鳴り続けます。止めるときは、`$801` を 0 にします。
+Once it starts, it keeps playing without any work by the CPU. To stop it, set `$801` to 0.
 
-使わないボイスにも、必ず中心の値（ここでは `$20`）を書いておきます。ROM が起動音をこのモードで鳴らすので、表と `$810`-`$82F` には、そのときの値が残っています。
+Always write the center value (here `$20`) to the tables of unused voices too. The ROM plays the startup sound in this mode, so the tables and `$810`-`$82F` still hold the values from that time.
 
-### 表の値を決める
+### Choosing the table values
 
-ASC は、4 ボイスの表の値をそのまま足し、和の下の 8 ビットだけを出します。和が範囲を超えると、反対側の端に回り込んで、音が割れます。そこで、足すボイスの数に合わせて、表の中心の値と振幅を小さくします。
+The ASC simply adds the table values of the four voices and outputs only the low 8 bits of the sum. If the sum goes out of range, it wraps around to the other end and the sound distorts. So make the center value and amplitude of the tables smaller to suit the number of voices added.
 
-| | 足すボイスの数 | 表の中心の値 | 1 ボイスの振幅の目安 |
+| | Voices added | Center value of the table | Suggested amplitude per voice |
 |---|---|---|---|
-| モノラル | 4 | `$20` | ±31 |
-| ステレオ（`$802` = `$02`） | 右 2（ボイス 0、1）、左 2（ボイス 2、3） | `$40` | ±63 |
+| Mono | 4 | `$20` | ±31 |
+| Stereo (`$802` = `$02`) | Right 2 (voices 0 and 1), left 2 (voices 2 and 3) | `$40` | ±63 |
 
-鳴らすボイスが 1 つだけでも、中心の値は変えません。4 つの中心の値の和が、ちょうど `$80` になる必要があるためです。
+Do not change the center value even if only one voice plays: the center values of all four must add up to exactly `$80`.
 
-### 音の高さを変える
+### Changing the pitch
 
-増分を書き換えると、すぐに高さが変わります。
+Rewriting the increment changes the pitch at once.
 
 ```
-増分 = 周波数 × 2^24 ÷ サンプルの速さ
+increment = frequency × 2^24 ÷ sample rate
 ```
 
-`$807` = 0 で 440Hz なら、増分は `$00050FBB` です。半音上げるには、増分を 1.0595 倍（2 の 12 乗根）にします。
+For 440Hz with `$807` = 0, the increment is `$00050FBB`. To go up a semitone, multiply it by 1.0595 (the 12th root of 2).
 
-### 音の大きさを変える
+### Changing the loudness
 
-ボイスごとの音量のレジスターは、見つかっていません。大きさを変えるには、振幅を変えた表に書き換えます。振幅の違う表を前もって作っておき、垂直同期の割り込みの中で、変わったボイスの分だけ写すのが簡単です。512 バイトを写すのに、1 ボイスで約 0.4ms かかります。
+No volume register for individual voices has been found. To change the loudness, rewrite the table with a different amplitude. An easy way is to prepare tables with different amplitudes in advance and, in the vertical sync interrupt, copy only those of the voices that changed. Copying 512 bytes takes about 0.4ms per voice.
 
-全体の音量は、`$806` で変えられます。
+The overall volume can be changed with `$806`.
 
-### 雑音を減らす
+### Reducing noise
 
-このモードでは、表の隣り合う値の間を補いません。そのため「サー」という雑音が混じります。のこぎり波や矩形波のように、値が急に変わる波形ほど目立ちます。倍音を絞った、なめらかな波形にすると減ります。振幅を小さくしたり、サンプルの速さを 44,100Hz にしたりしても、ほとんど変わりません。
+This mode does not interpolate between neighboring table values, which adds a hiss. It is most noticeable with waveforms that change abruptly, such as sawtooth and square waves. Smooth waveforms with limited harmonics reduce it. Lowering the amplitude or raising the sample rate to 44,100Hz makes almost no difference.
 
-### 表の一周を知る
+### Knowing when a table has been played through
 
-`$805` のビット 0-3 に 1 を書いておくと、そのボイスが表を一周したときに 0 になります。鳴らしながら調べるには、この値を読みます。ビット 7 も 1 にすると割り込みを出せますが、その間は音が出ません。
+If you write 1 to bits 0-3 of `$805`, each one becomes 0 when that voice has gone through its table. To check while playing, read this value. Setting bit 7 to 1 as well gives you an interrupt, but there is no sound during that time.
 
-## 間違えやすいこと
+## Common mistakes
 
-| してしまうこと | 起きること |
+| Mistake | What happens |
 |---|---|
-| `$80F` のビット 6 を 1 にする | CPU の読み書きが壊れ、バスエラーになるか固まる。**書いてはいけない** |
-| `$807` に 1 を書く | サンプルのクロックが止まり、正しく鳴らない |
-| 補充の前に `$804` を読む | ASC の割り込みが、1 回だけで来なくなることがある |
-| FIFO が満杯のときに書く | 書いた分が捨てられ、音が短くなったり乱れたりする |
-| 音量を設定しない | 鳴らないことがある |
-| ウェーブテーブルで、表の中心の値を `$80` にする | 4 ボイスの和が回り込み、音が割れる |
+| Setting bit 6 of `$80F` to 1 | The CPU's memory accesses break, causing a bus error or a hang. **Never write it** |
+| Writing 1 to `$807` | The sample clock stops and sound does not play properly |
+| Reading `$804` before refilling | The ASC interrupt may arrive only once and then stop |
+| Writing when the FIFO is full | The excess is discarded, so the sound becomes shorter or garbled |
+| Not setting the volume | There may be no sound |
+| Using `$80` as the center value of wavetables | The sum of the four voices wraps around and the sound distorts |
 
-## MAME で試すとき
+## Trying it in MAME
 
-MAME の ASC は、実機と違う所があります。高さや途切れは、最後に実機で確かめてください。
+MAME's ASC differs from the real one in places. Make the final check of pitch and gaps on real hardware.
 
-- 音量（`$806`）は変わりません
-- サンプルの速さは、`$807` に関係なく約 22,257Hz です。`$807` = 2 で補充の量を決めていると、足りなくなって雑音が混じります
-- FIFO のモノラルでは、片方のチャンネルからだけ音が出ます
-- ウェーブテーブルのステレオでは、左右に同じ音が出ます
+- The volume (`$806`) has no effect
+- The sample rate is about 22,257Hz whatever `$807` is. If you base the refill amount on `$807` = 2, it falls short and noise gets in
+- In FIFO mono mode, sound comes from only one channel
+- In wavetable stereo mode, the same sound comes from left and right
 
-## 確認したこと
+## What has been tested
 
-- 垂直同期での補充と、録音した音の直し方：woshell の `wav` として、実機で確認しました（2027-01-01）
-- ウェーブテーブルの表の決め方、増分の式、大きさの変え方：4 ボイスの曲を鳴らすプログラム（ascwave）として、実機で確認しました（2026-12-13）
-- 「いちばん短い例」の 2 つのコード：この資料から取り出してそのままコンパイルし、MAME で音の高さと長さが合うことを確認しました（2027-01-01）。このコードのままでは、実機でまだ鳴らしていません
+- Refilling at vertical sync and converting recorded sound: tested on real hardware as `wav` in woshell (2027-01-01)
+- Choosing table values, the increment formula and changing the loudness: tested on real hardware with a program that plays a four-voice song (ascwave) (2026-12-13)
+- The two "shortest example" programs: taken out of this document (the Japanese version, which differs only in comments), compiled unchanged, and confirmed in MAME to play the right pitch and length (2027-01-01). They have not been run on real hardware in this form
