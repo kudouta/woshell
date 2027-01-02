@@ -30,7 +30,7 @@ def read_syms(path):
         if typ == "T" and name.startswith(CMD_PREFIX) and len(name) > len(CMD_PREFIX):
             short = name[len(CMD_PREFIX):]
             if short in syms:
-                raise SystemExit(f"{path}: コマンド {name} の短い名前 {short} が、ほかのシンボルとぶつかります")
+                raise SystemExit(f"{path}: the short name {short} of command {name} conflicts with another symbol")
             syms[short] = (addr, "C")
     return syms
 

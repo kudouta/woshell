@@ -114,7 +114,7 @@ $(B)/sym/symtab.c: $(B)/stage2_b.elf tools/common/mksymtab.py
 $(B)/stage2.elf: $(OBJS) $(B)/sym/symtab.o $(HAL_OUT) $(VT_OUT) $(LIBC_OUT) $(LD_SCRIPT)
 	$(LINK)
 	$(NM) $@ > $(B)/syms.txt
-	cmp -s $(B)/syms.txt $(B)/syms_b.txt || (echo "シンボルのアドレスが 2 回目と 3 回目で違う"; rm -f $@; exit 1)
+	cmp -s $(B)/syms.txt $(B)/syms_b.txt || (echo "error: symbol addresses differ between the second and third links"; rm -f $@; exit 1)
 
 $(B)/sym/%.o: $(B)/sym/%.c src/symtab.h
 	$(CC) $(CFLAGS) -c -o $@ $<

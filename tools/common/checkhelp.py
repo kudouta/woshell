@@ -26,19 +26,19 @@ for usage, text, more in re.findall(r"\{ (%s),\s*(%s),\s*((?:%s\s*)+|0) \}" % (S
     name = usage.split(" ")[0]
     helped.add(name)
     if any(not s.endswith("\n") for s in lines):
-        errors.append(f"help.c: {name} の補足に、\\n で終わらない行がある")
+        errors.append(f"help.c: the details of {name} have a line that does not end with \\n")
     if len(lines) > MORE_LINES:
-        errors.append(f"help.c: {name} の補足が {MORE_LINES} 行を超えている")
+        errors.append(f"help.c: the details of {name} are longer than {MORE_LINES} lines")
     for s in [f"{usage}   {text}"] + ["  " + s.rstrip("\n") for s in lines]:
         if len(s) > COLS or not s.isascii():
-            errors.append(f"help.c: {name} の説明が {COLS} 桁を超えているか、ASCII でない: {s}")
+            errors.append(f"help.c: the text of {name} is wider than {COLS} columns or not ASCII: {s!a}")
 
 rows = [line.split(" | ")[0] for line in readme.splitlines() if line.startswith("| `")]
 documented = {m for row in rows for m in re.findall(r"`(\w+)", row)}
 if not commands or not helped:
-    errors.append("checkhelp.py がコマンドを読み取れない (cmds.h か help.c の書き方が変わった)")
-errors += [f"help.c の help_items に {n} がない" for n in sorted(commands - helped)]
-errors += [f"README.md のコマンドの表に {n} がない" for n in sorted((commands | helped) - documented)]
+    errors.append("checkhelp.py cannot read the commands (has the format of cmds.h or help.c changed?)")
+errors += [f"{n} is missing from help_items in help.c" for n in sorted(commands - helped)]
+errors += [f"{n} is missing from the command table in README.md" for n in sorted((commands | helped) - documented)]
 for e in errors:
     print("error:", e)
 sys.exit(1 if errors else 0)

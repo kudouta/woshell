@@ -26,20 +26,20 @@ def main():
     stage2 = open(stage2_path, "rb").read()
 
     if len(boot) != BOOT_SIZE:
-        sys.exit(f"boot.bin は {BOOT_SIZE} バイトのはずですが、{len(boot)} バイトです")
+        sys.exit(f"boot.bin must be {BOOT_SIZE} bytes, but it is {len(boot)} bytes")
     if boot[:2] != b"LK":
-        sys.exit("boot.bin の先頭が 'LK' ではありません")
+        sys.exit("boot.bin does not start with 'LK'")
 
     size = (len(stage2) + BLOCK - 1) // BLOCK * BLOCK
     if STAGE2_OFFSET + size > disk_size:
-        sys.exit("ステージ 2 がディスクに収まりません")
+        sys.exit("stage 2 does not fit on the disk")
     struct.pack_into(">II", boot, PATCH_AT, STAGE2_OFFSET, size)
 
     img = bytearray(disk_size)
     img[0:BOOT_SIZE] = boot
     img[STAGE2_OFFSET:STAGE2_OFFSET + len(stage2)] = stage2
     open(out_path, "wb").write(img)
-    print(f"{out_path}: stage2 {len(stage2)} バイト ({size // BLOCK} ブロック)")
+    print(f"{out_path}: stage2 {len(stage2)} bytes ({size // BLOCK} blocks)")
 
 
 if __name__ == "__main__":

@@ -20,7 +20,7 @@
 #define VTCORE_ROWS (VIDEO_H / FONT_H)
 
 #if VTCORE_ROWS > 64 || VTCORE_COLS > 255
-#error "行は 64 まで、桁は 255 まで (描く側が行の印を 64 ビットに入れているため)"
+#error "at most 64 rows and 255 columns (the drawing code keeps its row flags in 64 bits)"
 #endif
 
 /* 文字の属性 (SGR) */

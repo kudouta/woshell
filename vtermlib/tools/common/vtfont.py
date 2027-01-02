@@ -32,40 +32,40 @@ def load(path):
             if words[0] == "size" and len(words) == 3:
                 w, h = int(words[1]), int(words[2])
                 if not (1 <= w <= 8 and 1 <= h <= 32):
-                    raise SystemExit(f"{where}: size は幅 1-8、高さ 1-32 にしてください")
+                    raise SystemExit(f"{where}: size must be 1-8 wide and 1-32 high")
                 continue
             if words[0] == "underline" and len(words) == 2:
                 ul = int(words[1])
                 continue
             if len(line) == 3 and line[0] + line[2] in ("[]", "{}"):
                 if w is None:
-                    raise SystemExit(f"{where}: 文字の前に size を書いてください")
+                    raise SystemExit(f"{where}: size must come before the characters")
                 c = ord(line[1])
                 if line[0] == "[":
                     if not 0x20 <= c <= 0x7E:
-                        raise SystemExit(f"{where}: [ ] の文字は 0x20-0x7E にしてください")
+                        raise SystemExit(f"{where}: the character in [ ] must be 0x20-0x7E")
                     cur = c
                 else:
                     if not 0x5F <= c <= 0x7E:
-                        raise SystemExit(f"{where}: {{ }} の文字は 0x5F-0x7E にしてください")
+                        raise SystemExit(f"{where}: the character in {{ }} must be 0x5F-0x7E")
                     cur = DEC_BASE + c - 0x5F
                 if cur in glyphs:
-                    raise SystemExit(f"{where}: {line} が 2 回あります")
+                    raise SystemExit(f"{where}: {line} appears twice")
                 rows = []
                 continue
-            raise SystemExit(f"{where}: 読めない行です: {line!r}")
+            raise SystemExit(f"{where}: cannot understand this line: {line!r}")
         if len(line) != w or set(line) - set("#."):
-            raise SystemExit(f"{where}: 形の行は '#' と '.' を合わせて {w} 個にしてください: {line!r}")
+            raise SystemExit(f"{where}: a row must have exactly {w} '#' and '.' characters: {line!r}")
         rows.append(sum(1 << (7 - i) for i, ch in enumerate(line) if ch == "#"))
         if len(rows) == h:
             glyphs[cur] = rows
             cur = None
     if cur is not None:
-        raise SystemExit(f"{path}: 最後の文字の行が足りません")
+        raise SystemExit(f"{path}: the last character does not have enough rows")
     if w is None:
-        raise SystemExit(f"{path}: size がありません")
+        raise SystemExit(f"{path}: size is missing")
     if ul is None or not 0 <= ul < h:
-        raise SystemExit(f"{path}: underline (0-{h - 1}) がありません")
+        raise SystemExit(f"{path}: underline (0-{h - 1}) is missing")
     return w, h, ul, glyphs
 
 
@@ -99,7 +99,7 @@ def main():
                 name = ""
             f.write(f"    [0x{i:02X}] = {{ " + ", ".join(f"0x{r:02X}" for r in rows) + " },   /* " + name + " */\n")
         f.write("};\n#endif\n\n#endif\n")
-    print(f"{out}: {w} x {h} ドット, 文字 {len(glyphs)}")
+    print(f"{out}: {w} x {h} pixels, {len(glyphs)} characters")
 
 
 if __name__ == "__main__":
