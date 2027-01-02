@@ -231,11 +231,11 @@ The settings at startup are the modem port, 115200bps, 8 bits, no parity, 1 stop
     - With an extra wait of 5ms per step, the head could move back 40 tracks, but after `fdtach` had run the motor, 5ms was sometimes not enough
     - With an extra 12ms, even after running the motor, the head moved out 64 tracks and returned exactly to track 0
 - MAME (2026-12-20): `adb` finds the keyboard (address 2) and mouse (address 3) (R3 shows handler $01 for both), `adbtalk` (an address that does not answer shows no reply), `adbwatch 2`, and starting and ending `mouse` (moving the mouse has not been tried in MAME yet)
-- Real hardware (2026-12-20, Apple keyboard and mouse):
+- Real hardware (2026-12-20, a USB keyboard and a USB mouse connected through a USB-to-ADB converter):
   - `adb` finds the keyboard (address 2) and mouse (address 3) (R3 shows handler $02 for both). `adbtalk`, `adbwatch 3` and `mouse` (x and y increase when moving right and down, and the button is shown) also work. The keyboard still works as before while the mouse is used
   - `adblisten 3,3,2,0x05,0xFE` moved the mouse to address 5. After that, `adbtalk 3,3` gave no reply and `adbtalk 5,3` was answered. `adbscan` showed it at address 5 as other (a device of unknown type). `adbwatch 5` could read its movement
   - `adblisten 5,3,2,0x03,0xFE` moved it back to address 3
-  - A Listen that sets the handler to 1 did not change the handler of this mouse
+  - A Listen that sets the handler to 1 did not change the handler of the mouse (that is, of the converter)
 - Real hardware (2026-12-31): `ramscan` (scans up to 128MB), `mode32` (all of 0 to 3. With `3`, 20MB of RAM is visible), starting and staying in 32-bit mode, and `reboot` (20MB of RAM). The results are in "Amount of RAM" in `hal/README.md`
 - MAME (2026-12-31): `scsi`, `scsipart`, `scsiread`. Reading 1,024 blocks from a test disk with known contents gives the right first and last values. In 32-bit mode, loading above 8MB (`$0180 0000`) also works. After pressing the interrupt button in the middle of loading, the next command works. The speed is about 213KB/s (a MAME figure, different from real hardware)
 - Real hardware (2027-01-01, 540MB SCSI disk emulator, ID 1):
@@ -255,4 +255,5 @@ The settings at startup are the modem port, 115200bps, 8 bits, no parity, 1 stop
   - `wavmem`: plays a WAV loaded into RAM with `load`
   - `vol`, and `+` and `-` during playback: the loudness changes
 - MAME (2027-01-01): `kbd` switches between US and JIS, and all JIS symbols come out correctly (also typed by hand on a PC with a Japanese keyboard, with `-ctrlr jis`). `kbdtest`, and a build with `make KEYBOARD=jis`. The list from `help` fits on one screen, and `help fdcmd` and others show their descriptions. Tab completes the names of commands, variables and functions
-- Not tested yet: `kbd`, `kbdtest`, the new `help` and Tab completion on real hardware, an Apple JIS keyboard, the left and right channels of a stereo WAV on real hardware, FAT disks written by Windows or Linux, recovery from SCSI errors on real hardware, speeds other than 9600 / 115200 / 230400bps, recovery from a bus error on real hardware, serial communication in MAME (with a terminal connected), and why the rotation speed stays the same as in GCR even in MFM
+- Real hardware (2027-01-02, a US-layout USB keyboard connected through a USB-to-ADB converter): the list from `help` and descriptions such as `help fdcmd`, the candidates listed by Tab, `kbd` switching (Shift + 2 gives `"` in JIS), and `kbdtest`. The screenshot key to the right of F12 shows `7f down` twice and no `up`: with this converter it arrives as `7F 7F`, and nothing is shown when it is released
+- Not tested yet: Apple ADB keyboards (including JIS) and mice, the left and right channels of a stereo WAV on real hardware, FAT disks written by Windows or Linux, recovery from SCSI errors on real hardware, speeds other than 9600 / 115200 / 230400bps, recovery from a bus error on real hardware, serial communication in MAME (with a terminal connected), and why the rotation speed stays the same as in GCR even in MFM
